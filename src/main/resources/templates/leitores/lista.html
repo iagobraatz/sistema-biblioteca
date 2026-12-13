@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Leitores')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('leitores')}"></nav>
+
+<main class="container pb-4">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h1 class="h3 mb-0">Leitores</h1>
+        <a class="btn btn-primary" th:href="@{/leitores/novo}"><i class="bi bi-plus-lg"></i> Novo leitor</a>
+    </div>
+
+    <form th:action="@{/leitores}" method="get" class="row g-2 mb-3">
+        <div class="col">
+            <input type="search" name="busca" class="form-control" th:value="${busca}"
+                   placeholder="Buscar por nome ou e-mail">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Buscar</button>
+            <a th:if="${busca != null and !busca.isBlank()}" class="btn btn-link" th:href="@{/leitores}">Limpar</a>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Nome</th>
+                    <th>E-mail</th>
+                    <th>Telefone</th>
+                    <th>Cadastro</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="leitor : ${leitores}">
+                    <td th:text="${leitor.nome}">Nome</td>
+                    <td th:text="${leitor.email}">email@exemplo.com</td>
+                    <td th:text="${leitor.telefone} ?: '—'">(00) 00000-0000</td>
+                    <td th:text="${@fmt.data(leitor.dataCadastro)}">01/01/2026</td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/leitores/{id}/editar(id=${leitor.id})}">
+                            <i class="bi bi-pencil"></i> Editar
+                        </a>
+                        <form th:action="@{/leitores/{id}/excluir(id=${leitor.id})}" method="post" class="d-inline"
+                              onsubmit="return confirm('Excluir este leitor?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash"></i> Excluir
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${leitores.isEmpty()}">
+                    <td colspan="5" class="text-center text-muted py-4">Nenhum leitor encontrado.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

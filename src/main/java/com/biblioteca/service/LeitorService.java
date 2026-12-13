@@ -1,0 +1,80 @@
+package com.biblioteca.service;
+
+import com.biblioteca.dto.LeitorForm;
+import com.biblioteca.exception.RecursoNaoEncontradoException;
+import com.biblioteca.exception.RegraNegocioException;
+import com.biblioteca.model.Leitor;
+import com.biblioteca.model.StatusEmprestimo;
+import com.biblioteca.repository.EmprestimoRepository;
+import com.biblioteca.repository.LeitorRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class LeitorService {
+
+    private final LeitorRepository leitorRepository;
+    private final EmprestimoRepository emprestimoRepository;
+    private final Clock clock;
+
+    public LeitorService(LeitorRepository leitorRepository, EmprestimoRepository emprestimoRepository, Clock clock) {
+        this.leitorRepository = leitorRepository;
+        this.emprestimoRepository = emprestimoRepository;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Leitor> listar(String busca) {
+        if (busca == null || busca.isBlank()) {
+            return leitorRepository.findAllByOrderByNomeAsc();
+        }
+        String padrao = "%" + busca.trim().toLowerCase(Locale.ROOT) + "%";
+        return leitorRepository.buscar(padrao);
+    }
+
+    @Transactional(readOnly = true)
+    public Leitor buscarPorId(Long id) {
+        return leitorRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Leitor não encontrado (id " + id + ")."));
+    }
+
+    @Transactional
+    public Leitor salvar(LeitorForm form) {
+        String nome = form.getNome().trim();
+        String email = form.getEmail().trim().toLowerCase(Locale.ROOT);
+        String telefone = form.getTelefone() == null || form.getTelefone().isBlank()
+                ? null : form.getTelefone().trim();
+
+        if (form.getId() == null) {
+            if (leitorRepository.existsByEmail(email)) {
+                throw new RegraNegocioException("Já existe um leitor cadastrado com este e-mail.");
+            }
+            return leitorRepository.save(new Leitor(nome, email, telefone, LocalDate.now(clock)));
+        }
+
+        Leitor leitor = buscarPorId(form.getId());
+        if (leitorRepository.existsByEmailAndIdNot(email, leitor.getId())) {
+            throw new RegraNegocioException("Já existe outro leitor cadastrado com este e-mail.");
+        }
+        leitor.setNome(nome);
+        leitor.setEmail(email);
+        leitor.setTelefone(telefone);
+        return leitor;
+    }
+
+    @Transactional
+    public void excluir(Long id) {
+        Leitor leitor = buscarPorId(id);
+        if (emprestimoRepository.existsByLeitorIdAndStatus(id, StatusEmprestimo.ATIVO)) {
+            throw new RegraNegocioException("Este leitor tem empréstimos ativos e não pode ser excluído.");
+        }
+        if (emprestimoRepository.existsByLeitorId(id)) {
+            throw new RegraNegocioException("Este leitor possui histórico de empréstimos e não pode ser excluído.");
+        }
+        leitorRepository.delete(leitor);
+    }
+}

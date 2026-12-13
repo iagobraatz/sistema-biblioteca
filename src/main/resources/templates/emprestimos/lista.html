@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Empréstimos')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('emprestimos')}"></nav>
+
+<main class="container pb-4">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h1 class="h3 mb-0">Empréstimos</h1>
+        <a class="btn btn-primary" th:href="@{/emprestimos/novo}"><i class="bi bi-plus-lg"></i> Novo empréstimo</a>
+    </div>
+
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item" th:each="f : ${filtros}">
+            <a class="nav-link" th:classappend="${f == filtroAtual} ? 'active'"
+               th:href="@{/emprestimos(filtro=${f.parametro})}" th:text="${f.descricao}">Todos</a>
+        </li>
+    </ul>
+
+    <div class="card">
+        <div class="table-responsive" th:if="${!emprestimos.isEmpty()}">
+            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${emprestimos}, ${filtroAtual.parametro}, true)}"></table>
+        </div>
+        <div class="card-body text-center text-muted py-4" th:if="${emprestimos.isEmpty()}">
+            Nenhum empréstimo neste filtro.
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

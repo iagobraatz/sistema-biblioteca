@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Livro')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('livros')}"></nav>
+
+<main class="container pb-4">
+    <h1 class="h3 mb-3" th:text="${livroForm.id == null} ? 'Novo livro' : 'Editar livro'">Novo livro</h1>
+
+    <div class="card">
+        <div class="card-body">
+            <form th:action="@{/livros}" th:object="${livroForm}" method="post" novalidate>
+                <input type="hidden" th:field="*{id}">
+
+                <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Erro</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label for="titulo" class="form-label">Título *</label>
+                        <input type="text" class="form-control" th:field="*{titulo}" th:errorclass="is-invalid" maxlength="200">
+                        <div class="invalid-feedback" th:errors="*{titulo}">Erro</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="isbn" class="form-label">ISBN *</label>
+                        <input type="text" class="form-control" th:field="*{isbn}" th:errorclass="is-invalid"
+                               maxlength="20" placeholder="10 ou 13 dígitos">
+                        <div class="invalid-feedback" th:errors="*{isbn}">Erro</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="autor" class="form-label">Autor *</label>
+                        <input type="text" class="form-control" th:field="*{autor}" th:errorclass="is-invalid" maxlength="150">
+                        <div class="invalid-feedback" th:errors="*{autor}">Erro</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="categoria" class="form-label">Categoria</label>
+                        <input type="text" class="form-control" th:field="*{categoria}" th:errorclass="is-invalid" maxlength="80">
+                        <div class="invalid-feedback" th:errors="*{categoria}">Erro</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="anoPublicacao" class="form-label">Ano de publicação</label>
+                        <input type="number" class="form-control" th:field="*{anoPublicacao}" th:errorclass="is-invalid">
+                        <div class="invalid-feedback" th:errors="*{anoPublicacao}">Erro</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="exemplaresTotal" class="form-label">Total de exemplares *</label>
+                        <input type="number" class="form-control" th:field="*{exemplaresTotal}" th:errorclass="is-invalid" min="1">
+                        <div class="invalid-feedback" th:errors="*{exemplaresTotal}">Erro</div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Salvar</button>
+                    <a class="btn btn-outline-secondary" th:href="@{/livros}">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

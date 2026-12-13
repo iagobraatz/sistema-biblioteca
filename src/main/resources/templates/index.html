@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Início')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('inicio')}"></nav>
+
+<main class="container pb-4">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h1 class="h3 mb-0">Painel</h1>
+        <div class="d-flex gap-2">
+            <a class="btn btn-primary" th:href="@{/emprestimos/novo}"><i class="bi bi-journal-arrow-up"></i> Novo empréstimo</a>
+            <a class="btn btn-outline-secondary" th:href="@{/livros/novo}"><i class="bi bi-plus-lg"></i> Livro</a>
+            <a class="btn btn-outline-secondary" th:href="@{/leitores/novo}"><i class="bi bi-plus-lg"></i> Leitor</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg">
+            <div class="card card-resumo h-100"><div class="card-body">
+                <div class="text-muted small">Títulos cadastrados</div>
+                <div class="valor" th:text="${resumo.totalTitulos}">0</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card card-resumo h-100"><div class="card-body">
+                <div class="text-muted small">Exemplares disponíveis</div>
+                <div class="valor" th:text="${resumo.exemplaresDisponiveis}">0</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card card-resumo h-100"><div class="card-body">
+                <div class="text-muted small">Leitores</div>
+                <div class="valor" th:text="${resumo.totalLeitores}">0</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card card-resumo h-100"><div class="card-body">
+                <div class="text-muted small">Empréstimos ativos</div>
+                <div class="valor" th:text="${resumo.emprestimosAtivos}">0</div>
+            </div></div>
+        </div>
+        <div class="col-12 col-lg">
+            <div class="card card-resumo h-100" th:classappend="${resumo.emprestimosAtrasados gt 0} ? 'alerta'"><div class="card-body">
+                <div class="text-muted small">Em atraso</div>
+                <div class="valor" th:text="${resumo.emprestimosAtrasados}">0</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-4" th:if="${!atrasados.isEmpty()}">
+        <div class="card-header bg-danger text-white"><i class="bi bi-exclamation-triangle"></i> Empréstimos em atraso</div>
+        <div class="table-responsive">
+            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${atrasados}, 'atrasados', true)}"></table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-clock-history"></i> Últimos empréstimos</span>
+            <a class="small" th:href="@{/emprestimos}">ver todos</a>
+        </div>
+        <div class="table-responsive" th:if="${!ultimos.isEmpty()}">
+            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${ultimos}, '', false)}"></table>
+        </div>
+        <div class="card-body text-muted" th:if="${ultimos.isEmpty()}">Nenhum empréstimo registrado ainda.</div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

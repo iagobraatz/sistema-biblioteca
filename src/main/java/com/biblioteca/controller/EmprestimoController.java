@@ -1,0 +1,106 @@
+package com.biblioteca.controller;
+
+import com.biblioteca.dto.FiltroEmprestimo;
+import com.biblioteca.exception.RegraNegocioException;
+import com.biblioteca.model.Emprestimo;
+import com.biblioteca.service.EmprestimoService;
+import com.biblioteca.service.LeitorService;
+import com.biblioteca.service.LivroService;
+import com.biblioteca.util.Formatador;
+import java.math.BigDecimal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+@RequestMapping("/emprestimos")
+public class EmprestimoController {
+
+    private final EmprestimoService emprestimoService;
+    private final LivroService livroService;
+    private final LeitorService leitorService;
+    private final Formatador formatador;
+
+    public EmprestimoController(EmprestimoService emprestimoService, LivroService livroService,
+                                LeitorService leitorService, Formatador formatador) {
+        this.emprestimoService = emprestimoService;
+        this.livroService = livroService;
+        this.leitorService = leitorService;
+        this.formatador = formatador;
+    }
+
+    @GetMapping
+    public String listar(@RequestParam(name = "filtro", required = false) String filtro, Model model) {
+        FiltroEmprestimo filtroAtual = FiltroEmprestimo.de(filtro);
+        model.addAttribute("emprestimos", emprestimoService.listar(filtroAtual));
+        model.addAttribute("filtroAtual", filtroAtual);
+        model.addAttribute("filtros", FiltroEmprestimo.values());
+        return "emprestimos/lista";
+    }
+
+    @GetMapping("/novo")
+    public String novo(Model model) {
+        model.addAttribute("livros", livroService.listarDisponiveis());
+        model.addAttribute("leitores", leitorService.listar(null));
+        model.addAttribute("prazoDias", emprestimoService.getPrazoDias());
+        model.addAttribute("maxAtivos", emprestimoService.getMaxAtivosPorLeitor());
+        model.addAttribute("multaPorDia", emprestimoService.getMultaPorDia());
+        return "emprestimos/novo";
+    }
+
+    @PostMapping
+    public String registrar(@RequestParam("livroId") Long livroId,
+                            @RequestParam("leitorId") Long leitorId,
+                            RedirectAttributes redirect) {
+        try {
+            Emprestimo emprestimo = emprestimoService.registrar(livroId, leitorId);
+            redirect.addFlashAttribute("sucesso", "Empréstimo registrado: \"" + emprestimo.getLivro().getTitulo()
+                    + "\" para " + emprestimo.getLeitor().getNome() + ". Devolução prevista para "
+                    + formatador.data(emprestimo.getDataPrevistaDevolucao()) + ".");
+            return "redirect:/emprestimos?filtro=ativos";
+        } catch (RegraNegocioException ex) {
+            redirect.addFlashAttribute("erro", ex.getMessage());
+            return "redirect:/emprestimos/novo";
+        }
+    }
+
+    @PostMapping("/{id}/devolver")
+    public String devolver(@PathVariable("id") Long id,
+                           @RequestParam(name = "filtro", required = false) String filtro,
+                           RedirectAttributes redirect) {
+        try {
+            Emprestimo emprestimo = emprestimoService.devolver(id);
+            String mensagem = "Devolução registrada: \"" + emprestimo.getLivro().getTitulo() + "\".";
+            if (emprestimo.getMulta().compareTo(BigDecimal.ZERO) > 0) {
+                mensagem += " Multa por atraso: " + formatador.moeda(emprestimo.getMulta()) + ".";
+            }
+            redirect.addFlashAttribute("sucesso", mensagem);
+        } catch (RegraNegocioException ex) {
+            redirect.addFlashAttribute("erro", ex.getMessage());
+        }
+        return voltarParaLista(filtro);
+    }
+
+    @PostMapping("/{id}/renovar")
+    public String renovar(@PathVariable("id") Long id,
+                          @RequestParam(name = "filtro", required = false) String filtro,
+                          RedirectAttributes redirect) {
+        try {
+            Emprestimo emprestimo = emprestimoService.renovar(id);
+            redirect.addFlashAttribute("sucesso", "Empréstimo renovado. Nova data de devolução: "
+                    + formatador.data(emprestimo.getDataPrevistaDevolucao()) + ".");
+        } catch (RegraNegocioException ex) {
+            redirect.addFlashAttribute("erro", ex.getMessage());
+        }
+        return voltarParaLista(filtro);
+    }
+
+    private static String voltarParaLista(String filtro) {
+        return "redirect:/emprestimos?filtro=" + FiltroEmprestimo.de(filtro).getParametro();
+    }
+}

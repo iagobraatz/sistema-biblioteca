@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Uso: tabela(lista, filtroAtualNaUrl, mostrarAcoes) -->
+<table th:fragment="tabela(emprestimos, filtro, acoes)" class="table table-hover align-middle mb-0">
+    <thead class="table-light">
+    <tr>
+        <th>Livro</th>
+        <th>Leitor</th>
+        <th>Retirada</th>
+        <th>Devolução prevista</th>
+        <th>Situação</th>
+        <th class="text-end">Multa</th>
+        <th th:if="${acoes}" class="text-end">Ações</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="e : ${emprestimos}">
+        <td th:text="${e.livroTitulo}">Livro</td>
+        <td th:text="${e.leitorNome}">Leitor</td>
+        <td th:text="${@fmt.data(e.dataEmprestimo)}">01/01/2026</td>
+        <td th:text="${@fmt.data(e.dataPrevistaDevolucao)}">15/01/2026</td>
+        <td>
+            <span th:if="${e.atrasado}" class="badge text-bg-danger"
+                  th:text="'Atrasado (' + ${e.diasAtraso} + ' d)'">Atrasado</span>
+            <span th:if="${e.ativo and !e.atrasado}" class="badge text-bg-primary">No prazo</span>
+            <span th:unless="${e.ativo}" class="badge text-bg-success"
+                  th:text="'Devolvido em ' + ${@fmt.data(e.dataDevolucao)}">Devolvido</span>
+            <span th:if="${e.renovacoes gt 0}" class="badge text-bg-light border"
+                  th:text="'Renovado ' + ${e.renovacoes} + 'x'">Renovado</span>
+        </td>
+        <td class="text-end" th:text="${e.multa.signum() gt 0} ? ${@fmt.moeda(e.multa)} : '—'">—</td>
+        <td th:if="${acoes}" class="text-end text-nowrap">
+            <th:block th:if="${e.ativo}">
+                <form th:if="${e.podeRenovar}" th:action="@{/emprestimos/{id}/renovar(id=${e.id})}"
+                      method="post" class="d-inline">
+                    <input type="hidden" name="filtro" th:value="${filtro}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-arrow-repeat"></i> Renovar
+                    </button>
+                </form>
+                <form th:action="@{/emprestimos/{id}/devolver(id=${e.id})}" method="post" class="d-inline">
+                    <input type="hidden" name="filtro" th:value="${filtro}">
+                    <button type="submit" class="btn btn-sm btn-success">
+                        <i class="bi bi-check2-circle"></i> Devolver
+                    </button>
+                </form>
+            </th:block>
+        </td>
+    </tr>
+    </tbody>
+</table>
+
+</body>
+</html>

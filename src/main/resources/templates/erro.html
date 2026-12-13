@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Erro')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('')}"></nav>
+
+<main class="container pb-4">
+    <div class="card">
+        <div class="card-body">
+            <h1 class="h4" th:text="${titulo} ?: 'Algo deu errado'">Algo deu errado</h1>
+            <p class="mb-3" th:text="${mensagem} ?: 'Não foi possível concluir a operação.'">Mensagem</p>
+            <a class="btn btn-primary" th:href="@{/}">Voltar ao início</a>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Leitor')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('leitores')}"></nav>
+
+<main class="container pb-4">
+    <h1 class="h3 mb-3" th:text="${leitorForm.id == null} ? 'Novo leitor' : 'Editar leitor'">Novo leitor</h1>
+
+    <div class="card">
+        <div class="card-body">
+            <form th:action="@{/leitores}" th:object="${leitorForm}" method="post" novalidate>
+                <input type="hidden" th:field="*{id}">
+
+                <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Erro</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label for="nome" class="form-label">Nome *</label>
+                        <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid" maxlength="150">
+                        <div class="invalid-feedback" th:errors="*{nome}">Erro</div>
+                    </div>
+                    <div class="col-md-8">
+                        <label for="email" class="form-label">E-mail *</label>
+                        <input type="email" class="form-control" th:field="*{email}" th:errorclass="is-invalid" maxlength="150">
+                        <div class="invalid-feedback" th:errors="*{email}">Erro</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="telefone" class="form-label">Telefone</label>
+                        <input type="text" class="form-control" th:field="*{telefone}" th:errorclass="is-invalid" maxlength="30">
+                        <div class="invalid-feedback" th:errors="*{telefone}">Erro</div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Salvar</button>
+                    <a class="btn btn-outline-secondary" th:href="@{/leitores}">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

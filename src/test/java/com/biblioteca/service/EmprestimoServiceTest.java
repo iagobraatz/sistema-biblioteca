@@ -1,0 +1,153 @@
+package com.biblioteca.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.biblioteca.exception.RecursoNaoEncontradoException;
+import com.biblioteca.exception.RegraNegocioException;
+import com.biblioteca.model.Emprestimo;
+import com.biblioteca.model.Leitor;
+import com.biblioteca.model.Livro;
+import com.biblioteca.model.StatusEmprestimo;
+import com.biblioteca.repository.EmprestimoRepository;
+import com.biblioteca.repository.LeitorRepository;
+import com.biblioteca.repository.LivroRepository;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class EmprestimoServiceTest {
+
+    private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
+    private static final LocalDate HOJE = LocalDate.of(2026, 12, 13);
+
+    @Mock
+    private EmprestimoRepository emprestimoRepository;
+    @Mock
+    private LivroRepository livroRepository;
+    @Mock
+    private LeitorRepository leitorRepository;
+
+    private EmprestimoService service;
+    private Livro livro;
+    private Leitor leitor;
+
+    @BeforeEach
+    void preparar() {
+        Clock relogioFixo = Clock.fixed(HOJE.atTime(12, 0).atZone(ZONA).toInstant(), ZONA);
+        service = new EmprestimoService(emprestimoRepository, livroRepository, leitorRepository,
+                relogioFixo, 14, 3, 1, new BigDecimal("1.00"));
+
+        livro = new Livro("Dom Casmurro", "Machado de Assis", "9780000000001", "Romance", 1899, 2);
+        leitor = new Leitor("Ana Souza", "ana@example.com", null, HOJE.minusDays(30));
+    }
+
+    private void livroELeitorExistem() {
+        when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(livro));
+        when(leitorRepository.findById(10L)).thenReturn(Optional.of(leitor));
+    }
+
+    @Test
+    void registraEmprestimoComPrazoDe14DiasEBaixaNoEstoque() {
+        livroELeitorExistem();
+        when(emprestimoRepository.save(any(Emprestimo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Emprestimo emprestimo = service.registrar(1L, 10L);
+
+        assertThat(emprestimo.getDataEmprestimo()).isEqualTo(HOJE);
+        assertThat(emprestimo.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(14));
+        assertThat(emprestimo.getStatus()).isEqualTo(StatusEmprestimo.ATIVO);
+        assertThat(livro.getExemplaresDisponiveis()).isEqualTo(1);
+    }
+
+    @Test
+    void recusaEmprestimoQuandoNaoHaExemplar() {
+        livro.emprestarExemplar();
+        livro.emprestarExemplar(); // estoque zerado
+        livroELeitorExistem();
+
+        assertThatThrownBy(() -> service.registrar(1L, 10L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("Não há exemplares disponíveis");
+        verify(emprestimoRepository, never()).save(any(Emprestimo.class));
+    }
+
+    @Test
+    void recusaQuandoLeitorJaEstaComOMesmoLivro() {
+        livroELeitorExistem();
+        when(emprestimoRepository.existsByLeitorIdAndLivroIdAndStatus(10L, 1L, StatusEmprestimo.ATIVO))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.registrar(1L, 10L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("já está com um exemplar");
+    }
+
+    @Test
+    void recusaQuandoLeitorTemEmprestimoEmAtraso() {
+        livroELeitorExistem();
+        when(emprestimoRepository.existsByLeitorIdAndStatusAndDataPrevistaDevolucaoBefore(
+                10L, StatusEmprestimo.ATIVO, HOJE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.registrar(1L, 10L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("atraso");
+    }
+
+    @Test
+    void recusaQuandoLeitorAtingiuOLimiteDeEmprestimosAtivos() {
+        livroELeitorExistem();
+        when(emprestimoRepository.countByLeitorIdAndStatus(10L, StatusEmprestimo.ATIVO)).thenReturn(3L);
+
+        assertThatThrownBy(() -> service.registrar(1L, 10L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("limite de 3");
+    }
+
+    @Test
+    void falhaQuandoLivroNaoExiste() {
+        when(livroRepository.buscarParaAtualizar(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.registrar(99L, 10L))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    void devolucaoAtrasadaCobraMultaEReporExemplar() {
+        livro.emprestarExemplar(); // 1 disponível
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(20), HOJE.minusDays(6));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        when(livroRepository.buscarParaAtualizar(any())).thenReturn(Optional.of(livro));
+
+        Emprestimo devolvido = service.devolver(5L);
+
+        assertThat(devolvido.getStatus()).isEqualTo(StatusEmprestimo.DEVOLVIDO);
+        assertThat(devolvido.getDataDevolucao()).isEqualTo(HOJE);
+        assertThat(devolvido.getMulta()).isEqualByComparingTo("6.00");
+        assertThat(livro.getExemplaresDisponiveis()).isEqualTo(2);
+    }
+
+    @Test
+    void renovaEmprestimoNoPrazo() {
+        livro.emprestarExemplar();
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+
+        Emprestimo renovado = service.renovar(5L);
+
+        assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(14));
+        assertThat(renovado.getRenovacoes()).isEqualTo(1);
+    }
+}
