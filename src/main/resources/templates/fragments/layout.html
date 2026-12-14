@@ -19,23 +19,50 @@
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="menu">
-            <ul class="navbar-nav me-auto">
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${ativo == 'inicio'} ? 'active'" th:href="@{/}">Início</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${ativo == 'livros'} ? 'active'" th:href="@{/livros}">Livros</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${ativo == 'leitores'} ? 'active'" th:href="@{/leitores}">Leitores</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${ativo == 'emprestimos'} ? 'active'" th:href="@{/emprestimos}">Empréstimos</a>
-                </li>
+            <ul class="navbar-nav me-auto" th:if="${usuarioLogado != null}">
+                <th:block th:if="${usuarioLogado.admin}">
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'inicio'} ? 'active'" th:href="@{/}">Início</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'livros'} ? 'active'" th:href="@{/livros}">Livros</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'leitores'} ? 'active'" th:href="@{/leitores}">Leitores</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'emprestimos'} ? 'active'" th:href="@{/emprestimos}">Empréstimos</a>
+                    </li>
+                </th:block>
+                <th:block th:unless="${usuarioLogado.admin}">
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'livros'} ? 'active'" th:href="@{/livros}">Catálogo</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'meus'} ? 'active'" th:href="@{/meus-emprestimos}">Meus empréstimos</a>
+                    </li>
+                </th:block>
             </ul>
-            <a class="btn btn-primary btn-sm" th:href="@{/emprestimos/novo}">
-                <i class="bi bi-plus-lg"></i> Novo empréstimo
-            </a>
+            <div class="d-flex align-items-center gap-2 ms-auto" th:if="${usuarioLogado != null}">
+                <a class="btn btn-primary btn-sm" th:if="${usuarioLogado.admin}" th:href="@{/emprestimos/novo}">
+                    <i class="bi bi-plus-lg"></i> Novo empréstimo
+                </a>
+                <div class="dropdown">
+                    <button class="btn btn-outline-light btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-person-circle"></i>
+                        <span th:text="${usuarioLogado.nome}">Nome</span>
+                        <span class="badge text-bg-secondary" th:text="${usuarioLogado.papel.descricao}">Papel</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" th:href="@{/conta/senha}"><i class="bi bi-key"></i> Alterar senha</a></li>
+                        <li>
+                            <form th:action="@{/logout}" method="post">
+                                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right"></i> Sair</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
         </div>
     </div>
 </nav>

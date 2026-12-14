@@ -1,15 +1,34 @@
 # 📚 Sistema de Biblioteca
 
-Aplicação web para gerenciar o acervo de uma biblioteca: cadastro de **livros** e **leitores**, **empréstimos**, **renovações** e **devoluções**, com controle de estoque, atrasos e multa.
+Aplicação web para gerenciar o acervo de uma biblioteca: cadastro de **livros** e **leitores**, **empréstimos**, **renovações** e **devoluções**, com controle de estoque, atrasos e multa, e **login com dois papéis** (administrador e leitor).
 
-Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Data JPA**, **Thymeleaf** e **PostgreSQL** (migrations com **Flyway**).
+Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Security**, **Spring Data JPA**, **Thymeleaf** e **PostgreSQL** (migrations com **Flyway**).
+
+## Papéis e permissões
+
+| Recurso | Administrador (bibliotecário) | Leitor |
+|---|---|---|
+| Catálogo de livros (consulta e busca) | ✅ | ✅ |
+| Cadastrar, editar e excluir livros | ✅ | ❌ |
+| Gerenciar leitores e liberar acessos | ✅ | ❌ |
+| Registrar empréstimos e devoluções | ✅ | ❌ |
+| Painel geral (atrasos, totais) | ✅ | ❌ |
+| Ver os **próprios** empréstimos, prazos, atraso e multa estimada | ❌ | ✅ |
+| Renovar os próprios empréstimos | ❌ | ✅ |
+| Alterar a própria senha | ✅ | ✅ |
+
+- O **administrador inicial** é criado na primeira execução, com a senha definida em `local.properties` (veja abaixo).
+- O **leitor** pode se cadastrar sozinho em `/cadastro` ou receber o acesso do administrador (Leitores → **Acesso**).
+- As senhas são guardadas com **BCrypt**; os formulários têm proteção **CSRF**; o leitor só acessa os próprios dados (o id vem da sessão, nunca da URL).
 
 ## Funcionalidades
 
 - **Livros:** cadastro, edição, exclusão e busca por título, autor, ISBN ou categoria; controle de exemplares totais e disponíveis.
 - **Leitores:** cadastro, edição, exclusão e busca por nome ou e-mail.
 - **Empréstimos:** novo empréstimo, renovação, devolução e filtros (todos, ativos, atrasados, devolvidos).
-- **Painel inicial:** totais do acervo, empréstimos ativos, atrasados e últimos movimentos.
+- **Painel do administrador:** totais do acervo, empréstimos ativos, atrasados e últimos movimentos.
+- **Área do leitor:** "Meus empréstimos" com data de devolução, dias restantes, atraso, multa estimada e renovação.
+- **Login:** autenticação por e-mail e senha, cadastro de leitor, troca de senha e acesso liberado pelo administrador.
 
 ## Regras de negócio
 
@@ -33,6 +52,12 @@ Também vale:
 
 Os valores padrão ficam em `src/main/resources/application.properties` (`biblioteca.emprestimo.*`).
 
+Regras de acesso:
+
+- Só existe conta de leitor ligada a um leitor cadastrado (um leitor tem, no máximo, uma conta).
+- Se o e-mail de um leitor é alterado, o login dele acompanha.
+- Excluir um leitor remove também a conta de acesso (desde que não haja empréstimos ativos nem histórico).
+
 ## Como rodar
 
 ### Pré-requisitos
@@ -44,21 +69,22 @@ Os valores padrão ficam em `src/main/resources/application.properties` (`biblio
 
 Crie um banco vazio (o projeto assume o banco `postgres`, usuário `postgres`, porta `5432`). Se preferir um banco próprio, crie-o e ajuste a URL no passo 2.
 
-### 2. Senha do banco (arquivo local, fora do Git)
+### 2. Senhas (arquivo local, fora do Git)
 
-Copie o arquivo de exemplo e preencha a senha:
+Copie o arquivo de exemplo e preencha:
 
 ```bash
 cp local.properties.example local.properties
 ```
 
 ```properties
-spring.datasource.password=SUA_SENHA
+spring.datasource.password=SENHA_DO_POSTGRES
+biblioteca.admin.senha=SENHA_DO_ADMIN   # mínimo de 8 caracteres
 # opcional, se o banco não for o "postgres":
 # spring.datasource.url=jdbc:postgresql://localhost:5432/biblioteca
 ```
 
-O `local.properties` está no `.gitignore` e **não deve ser commitado**. Alternativa: definir a variável de ambiente `SPRING_DATASOURCE_PASSWORD`.
+O `local.properties` está no `.gitignore` e **não deve ser commitado**. Alternativa: variáveis de ambiente (`SPRING_DATASOURCE_PASSWORD` e `BIBLIOTECA_ADMIN_SENHA`).
 
 ### 3. Subir a aplicação
 
@@ -67,9 +93,16 @@ O `local.properties` está no `.gitignore` e **não deve ser commitado**. Altern
 .\mvnw.cmd spring-boot:run      # Windows (PowerShell)
 ```
 
-Acesse **http://localhost:8080**.
+Acesse **http://localhost:8080** e entre com:
 
-Na primeira execução o Flyway cria as tabelas (`V1`) e insere dados de exemplo (`V2`: 10 livros, 5 leitores e alguns empréstimos, inclusive atrasados). Se não quiser os dados de exemplo, apague `V2__dados_de_exemplo.sql` **antes** da primeira execução.
+- **login:** `admin@biblioteca.local` (configurável em `biblioteca.admin.email`)
+- **senha:** a que você definiu em `biblioteca.admin.senha`
+
+O administrador só é criado se ainda **não existir nenhum** (a senha do arquivo não é reaplicada depois). Se esquecer a senha do admin, apague a linha dele (`DELETE FROM usuario WHERE papel = 'ADMIN';`) e reinicie a aplicação.
+
+**Testando o perfil de leitor:** entre como admin, abra *Leitores*, clique em **Acesso** em um leitor dos dados de exemplo e defina uma senha. Saia e entre com o e-mail dele. Ou crie uma conta nova em `/cadastro`.
+
+Na primeira execução o Flyway cria as tabelas (`V1`), insere dados de exemplo (`V2`: 10 livros, 5 leitores e alguns empréstimos, inclusive atrasados) e cria a tabela de usuários (`V3`). Se não quiser os dados de exemplo, apague `V2__dados_de_exemplo.sql` **antes** da primeira execução.
 
 ### Testes
 
@@ -85,6 +118,7 @@ Os testes de `model` e `service` são unitários e não precisam de banco. O `Bi
 src/main/java/com/biblioteca
 ├── config/        # beans de configuração (Clock)
 ├── controller/    # camada web (Spring MVC + Thymeleaf)
+├── security/      # Spring Security: regras de acesso, usuário logado, admin inicial
 ├── dto/           # formulários e objetos de visualização
 ├── exception/     # exceções de negócio e tratamento global
 ├── model/         # entidades JPA (Livro, Leitor, Emprestimo)
@@ -99,8 +133,8 @@ src/main/resources
 
 ## Ideias para evoluir
 
-- Login e perfis (Spring Security) para bibliotecários.
 - Paginação nas listagens.
 - Reserva de livros sem exemplar disponível.
-- Testes de integração com Testcontainers.
+- Testes de integração com Testcontainers e testes de segurança (`spring-security-test`).
+- Cadastro de outros administradores pela interface e recuperação de senha por e-mail.
 - Docker Compose para subir o PostgreSQL.

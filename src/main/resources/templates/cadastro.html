@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cadastro')}"></head>
+<body>
+<main class="container py-5" style="max-width: 560px;">
+    <div class="text-center mb-4">
+        <div class="display-5"><i class="bi bi-person-plus"></i></div>
+        <h1 class="h3 mt-2">Cadastro de leitor</h1>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-4">
+            <form th:action="@{/cadastro}" th:object="${cadastroForm}" method="post" novalidate>
+                <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Erro</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="nome" class="form-label">Nome *</label>
+                        <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid" maxlength="150">
+                        <div class="invalid-feedback" th:errors="*{nome}">Erro</div>
+                    </div>
+                    <div class="col-md-7">
+                        <label for="email" class="form-label">E-mail (será o seu login) *</label>
+                        <input type="email" class="form-control" th:field="*{email}" th:errorclass="is-invalid" maxlength="150">
+                        <div class="invalid-feedback" th:errors="*{email}">Erro</div>
+                    </div>
+                    <div class="col-md-5">
+                        <label for="telefone" class="form-label">Telefone</label>
+                        <input type="text" class="form-control" th:field="*{telefone}" th:errorclass="is-invalid" maxlength="30">
+                        <div class="invalid-feedback" th:errors="*{telefone}">Erro</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="senha" class="form-label">Senha * <span class="text-muted small">(mín. 8 caracteres)</span></label>
+                        <input type="password" class="form-control" th:field="*{senha}" th:errorclass="is-invalid" autocomplete="new-password">
+                        <div class="invalid-feedback" th:errors="*{senha}">Erro</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="confirmarSenha" class="form-label">Confirmar senha *</label>
+                        <input type="password" class="form-control" th:field="*{confirmarSenha}" th:errorclass="is-invalid" autocomplete="new-password">
+                        <div class="invalid-feedback" th:errors="*{confirmarSenha}">Erro</div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Criar conta</button>
+                    <a class="btn btn-outline-secondary" th:href="@{/login}">Voltar ao login</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

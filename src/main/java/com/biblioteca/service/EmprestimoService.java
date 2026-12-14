@@ -14,6 +14,8 @@ import com.biblioteca.repository.LivroRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -98,9 +100,31 @@ public class EmprestimoService {
         return emprestimo;
     }
 
+    /** Renovação feita pelo próprio leitor: só vale para empréstimos dele. */
+    @Transactional
+    public Emprestimo renovarDoLeitor(Long id, Long leitorId) {
+        Emprestimo emprestimo = buscarEntidade(id);
+        if (!emprestimo.getLeitor().getId().equals(leitorId)) {
+            // não revela que o empréstimo existe e pertence a outra pessoa
+            throw new RecursoNaoEncontradoException("Empréstimo não encontrado (id " + id + ").");
+        }
+        emprestimo.renovar(LocalDate.now(clock), prazoDias, maxRenovacoes);
+        return emprestimo;
+    }
+
+    /** Empréstimos de um leitor: ativos primeiro (os que vencem antes no topo), depois o histórico recente. */
     @Transactional(readOnly = true)
-    public EmprestimoResumo buscarResumo(Long id) {
-        return paraResumo(buscarEntidade(id), LocalDate.now(clock));
+    public List<EmprestimoResumo> listarDoLeitor(Long leitorId) {
+        LocalDate hoje = LocalDate.now(clock);
+        List<EmprestimoResumo> todos = emprestimoRepository.findByLeitorIdOrderByDataEmprestimoDescIdDesc(leitorId)
+                .stream().map(e -> paraResumo(e, hoje)).toList();
+
+        List<EmprestimoResumo> resultado = new ArrayList<>(todos.stream()
+                .filter(EmprestimoResumo::isAtivo)
+                .sorted(Comparator.comparing(EmprestimoResumo::getDataPrevistaDevolucao))
+                .toList());
+        resultado.addAll(todos.stream().filter(r -> !r.isAtivo()).toList());
+        return resultado;
     }
 
     @Transactional(readOnly = true)

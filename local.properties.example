@@ -1,7 +1,14 @@
 # Copie este arquivo para "local.properties" (na mesma pasta do pom.xml) e preencha.
 # O local.properties está no .gitignore e NÃO vai para o GitHub.
 
+# Senha do PostgreSQL
 spring.datasource.password=COLOQUE_A_SENHA_DO_POSTGRES_AQUI
+
+# Senha do administrador inicial (mínimo 8 caracteres).
+# O login do admin é o e-mail abaixo; a conta só é criada se ainda não existir nenhum admin.
+biblioteca.admin.senha=COLOQUE_UMA_SENHA_FORTE_PARA_O_ADMIN
+# biblioteca.admin.email=admin@biblioteca.local
+# biblioteca.admin.nome=Administrador
 
 # Opcional: só se o seu banco não for o "postgres" na porta 5432
 # spring.datasource.url=jdbc:postgresql://localhost:5432/biblioteca

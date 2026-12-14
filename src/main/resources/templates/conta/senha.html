@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Alterar senha')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('')}"></nav>
+
+<main class="container pb-4" style="max-width: 560px;">
+    <h1 class="h3 mb-3">Alterar senha</h1>
+
+    <div class="card">
+        <div class="card-body">
+            <form th:action="@{/conta/senha}" th:object="${senhaForm}" method="post" novalidate>
+                <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Erro</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="senhaAtual" class="form-label">Senha atual</label>
+                    <input type="password" class="form-control" th:field="*{senhaAtual}" th:errorclass="is-invalid" autocomplete="current-password">
+                    <div class="invalid-feedback" th:errors="*{senhaAtual}">Erro</div>
+                </div>
+                <div class="mb-3">
+                    <label for="novaSenha" class="form-label">Nova senha <span class="text-muted small">(mín. 8 caracteres)</span></label>
+                    <input type="password" class="form-control" th:field="*{novaSenha}" th:errorclass="is-invalid" autocomplete="new-password">
+                    <div class="invalid-feedback" th:errors="*{novaSenha}">Erro</div>
+                </div>
+                <div class="mb-3">
+                    <label for="confirmarSenha" class="form-label">Confirmar nova senha</label>
+                    <input type="password" class="form-control" th:field="*{confirmarSenha}" th:errorclass="is-invalid" autocomplete="new-password">
+                    <div class="invalid-feedback" th:errors="*{confirmarSenha}">Erro</div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Salvar</button>
+                    <a class="btn btn-outline-secondary" th:href="@{/}">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

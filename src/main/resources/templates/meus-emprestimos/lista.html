@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Meus empréstimos')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('meus')}"></nav>
+
+<main class="container pb-4">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h3 mb-3">Meus empréstimos</h1>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card card-resumo h-100"><div class="card-body">
+                <div class="text-muted small">Com você agora</div>
+                <div class="valor" th:text="${ativos}">0</div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-resumo h-100" th:classappend="${atrasados gt 0} ? 'alerta'"><div class="card-body">
+                <div class="text-muted small">Em atraso</div>
+                <div class="valor" th:text="${atrasados}">0</div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-resumo h-100" th:classappend="${multaEstimada.signum() gt 0} ? 'alerta'"><div class="card-body">
+                <div class="text-muted small">Multa estimada até hoje</div>
+                <div class="valor" th:text="${@fmt.moeda(multaEstimada)}">R$ 0,00</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive" th:if="${!emprestimos.isEmpty()}">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Livro</th>
+                    <th>Retirada</th>
+                    <th>Devolver até</th>
+                    <th>Situação</th>
+                    <th class="text-end">Multa</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="e : ${emprestimos}">
+                    <td th:text="${e.livroTitulo}">Livro</td>
+                    <td th:text="${@fmt.data(e.dataEmprestimo)}">01/01/2026</td>
+                    <td th:text="${@fmt.data(e.dataPrevistaDevolucao)}">15/01/2026</td>
+                    <td>
+                        <span th:if="${e.atrasado}" class="badge text-bg-danger"
+                              th:text="'Atrasado há ' + ${e.diasAtraso} + ' dia(s)'">Atrasado</span>
+                        <span th:if="${e.ativo and !e.atrasado}" class="badge text-bg-primary"
+                              th:text="(${e.diasRestantes == 0}) ? 'Vence hoje' : ('Vence em ' + ${e.diasRestantes} + ' dia(s)')">Vence em 5 dia(s)</span>
+                        <span th:unless="${e.ativo}" class="badge text-bg-success"
+                              th:text="'Devolvido em ' + ${@fmt.data(e.dataDevolucao)}">Devolvido</span>
+                        <span th:if="${e.renovacoes gt 0}" class="badge text-bg-light border"
+                              th:text="'Renovado ' + ${e.renovacoes} + 'x'">Renovado</span>
+                    </td>
+                    <td class="text-end" th:text="${e.multa.signum() gt 0} ? ${@fmt.moeda(e.multa)} : '—'">—</td>
+                    <td class="text-end text-nowrap">
+                        <form th:if="${e.podeRenovar}" th:action="@{/meus-emprestimos/{id}/renovar(id=${e.id})}"
+                              method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-arrow-repeat"></i> Renovar
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body text-center text-muted py-4" th:if="${emprestimos.isEmpty()}">
+            Você ainda não tem empréstimos. Consulte o <a th:href="@{/livros}">catálogo</a> e peça seu livro no balcão.
+        </div>
+    </div>
+
+    <p class="text-muted small mt-3">
+        As devoluções são registradas pelo bibliotecário no balcão. A multa só é cobrada na devolução.
+    </p>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

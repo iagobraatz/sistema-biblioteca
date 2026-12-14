@@ -32,6 +32,7 @@
                     <th>E-mail</th>
                     <th>Telefone</th>
                     <th>Cadastro</th>
+                    <th>Acesso</th>
                     <th class="text-end">Ações</th>
                 </tr>
                 </thead>
@@ -41,7 +42,14 @@
                     <td th:text="${leitor.email}">email@exemplo.com</td>
                     <td th:text="${leitor.telefone} ?: '—'">(00) 00000-0000</td>
                     <td th:text="${@fmt.data(leitor.dataCadastro)}">01/01/2026</td>
+                    <td>
+                        <span th:if="${comAcesso.contains(leitor.id)}" class="badge text-bg-success">Com acesso</span>
+                        <span th:unless="${comAcesso.contains(leitor.id)}" class="badge text-bg-secondary">Sem acesso</span>
+                    </td>
                     <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" th:href="@{/leitores/{id}/acesso(id=${leitor.id})}">
+                            <i class="bi bi-key"></i> Acesso
+                        </a>
                         <a class="btn btn-sm btn-outline-secondary" th:href="@{/leitores/{id}/editar(id=${leitor.id})}">
                             <i class="bi bi-pencil"></i> Editar
                         </a>
@@ -54,7 +62,7 @@
                     </td>
                 </tr>
                 <tr th:if="${leitores.isEmpty()}">
-                    <td colspan="5" class="text-center text-muted py-4">Nenhum leitor encontrado.</td>
+                    <td colspan="6" class="text-center text-muted py-4">Nenhum leitor encontrado.</td>
                 </tr>
                 </tbody>
             </table>

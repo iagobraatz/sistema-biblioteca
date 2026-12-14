@@ -32,6 +32,9 @@ public interface EmprestimoRepository extends JpaRepository<Emprestimo, Long> {
     @EntityGraph(attributePaths = {"livro", "leitor"})
     List<Emprestimo> findFirst5ByOrderByDataEmprestimoDescIdDesc();
 
+    @EntityGraph(attributePaths = {"livro", "leitor"})
+    List<Emprestimo> findByLeitorIdOrderByDataEmprestimoDescIdDesc(Long leitorId);
+
     // --- contagens e verificações das regras de negócio ---
 
     long countByStatus(StatusEmprestimo status);

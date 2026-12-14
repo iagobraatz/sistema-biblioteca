@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Página não encontrada')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('')}"></nav>
+
+<main class="container pb-4">
+    <div class="card">
+        <div class="card-body">
+            <h1 class="h4">Página não encontrada</h1>
+            <p class="mb-3">O endereço que você tentou acessar não existe.</p>
+            <a class="btn btn-primary" th:href="@{/}">Voltar ao início</a>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

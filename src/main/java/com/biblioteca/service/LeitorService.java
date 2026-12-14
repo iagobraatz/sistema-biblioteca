@@ -7,6 +7,7 @@ import com.biblioteca.model.Leitor;
 import com.biblioteca.model.StatusEmprestimo;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LeitorRepository;
+import com.biblioteca.repository.UsuarioRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,11 +20,14 @@ public class LeitorService {
 
     private final LeitorRepository leitorRepository;
     private final EmprestimoRepository emprestimoRepository;
+    private final UsuarioRepository usuarioRepository;
     private final Clock clock;
 
-    public LeitorService(LeitorRepository leitorRepository, EmprestimoRepository emprestimoRepository, Clock clock) {
+    public LeitorService(LeitorRepository leitorRepository, EmprestimoRepository emprestimoRepository,
+                         UsuarioRepository usuarioRepository, Clock clock) {
         this.leitorRepository = leitorRepository;
         this.emprestimoRepository = emprestimoRepository;
+        this.usuarioRepository = usuarioRepository;
         this.clock = clock;
     }
 
@@ -63,6 +67,15 @@ public class LeitorService {
         leitor.setNome(nome);
         leitor.setEmail(email);
         leitor.setTelefone(telefone);
+
+        // se o leitor tem conta de acesso, o login (e-mail) e o nome acompanham o cadastro
+        usuarioRepository.findByLeitorId(leitor.getId()).ifPresent(usuario -> {
+            if (usuarioRepository.existsByEmailAndIdNot(email, usuario.getId())) {
+                throw new RegraNegocioException("Já existe uma conta de acesso com este e-mail.");
+            }
+            usuario.setEmail(email);
+            usuario.setNome(nome);
+        });
         return leitor;
     }
 
@@ -75,6 +88,7 @@ public class LeitorService {
         if (emprestimoRepository.existsByLeitorId(id)) {
             throw new RegraNegocioException("Este leitor possui histórico de empréstimos e não pode ser excluído.");
         }
+        usuarioRepository.deleteByLeitorId(id); // remove a conta de acesso, se houver
         leitorRepository.delete(leitor);
     }
 }

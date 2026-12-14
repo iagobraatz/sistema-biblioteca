@@ -1,9 +1,11 @@
 package com.biblioteca.controller;
 
+import com.biblioteca.dto.AcessoForm;
 import com.biblioteca.dto.LeitorForm;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Leitor;
 import com.biblioteca.service.LeitorService;
+import com.biblioteca.service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,15 +23,18 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class LeitorController {
 
     private final LeitorService leitorService;
+    private final UsuarioService usuarioService;
 
-    public LeitorController(LeitorService leitorService) {
+    public LeitorController(LeitorService leitorService, UsuarioService usuarioService) {
         this.leitorService = leitorService;
+        this.usuarioService = usuarioService;
     }
 
     @GetMapping
     public String listar(@RequestParam(name = "busca", required = false) String busca, Model model) {
         model.addAttribute("leitores", leitorService.listar(busca));
         model.addAttribute("busca", busca);
+        model.addAttribute("comAcesso", usuarioService.leitoresComAcesso());
         return "leitores/lista";
     }
 
@@ -60,6 +65,43 @@ public class LeitorController {
             result.reject("regraNegocio", ex.getMessage());
             return "leitores/form";
         }
+    }
+
+    /** Tela em que o admin libera (ou redefine) o acesso do leitor ao sistema. */
+    @GetMapping("/{id}/acesso")
+    public String acesso(@PathVariable("id") Long id, Model model) {
+        prepararTelaDeAcesso(id, model);
+        model.addAttribute("acessoForm", new AcessoForm());
+        return "leitores/acesso";
+    }
+
+    @PostMapping("/{id}/acesso")
+    public String definirAcesso(@PathVariable("id") Long id,
+                                @Valid @ModelAttribute("acessoForm") AcessoForm form,
+                                BindingResult result,
+                                Model model,
+                                RedirectAttributes redirect) {
+        if (!form.senhasConferem()) {
+            result.rejectValue("confirmarSenha", "senhasDiferentes", "As senhas não conferem");
+        }
+        if (!result.hasErrors()) {
+            try {
+                boolean criado = usuarioService.definirAcesso(id, form.getSenha());
+                redirect.addFlashAttribute("sucesso", criado
+                        ? "Acesso liberado. O leitor já pode entrar com o e-mail cadastrado e a senha definida."
+                        : "Senha do leitor redefinida.");
+                return "redirect:/leitores";
+            } catch (RegraNegocioException ex) {
+                result.reject("regraNegocio", ex.getMessage());
+            }
+        }
+        prepararTelaDeAcesso(id, model);
+        return "leitores/acesso";
+    }
+
+    private void prepararTelaDeAcesso(Long id, Model model) {
+        model.addAttribute("leitor", leitorService.buscarPorId(id));
+        model.addAttribute("temAcesso", usuarioService.leitoresComAcesso().contains(id));
     }
 
     @PostMapping("/{id}/excluir")

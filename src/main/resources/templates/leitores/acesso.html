@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Acesso do leitor')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('leitores')}"></nav>
+
+<main class="container pb-4" style="max-width: 640px;">
+    <h1 class="h3 mb-3" th:text="${temAcesso} ? 'Redefinir senha do leitor' : 'Liberar acesso ao leitor'">Acesso</h1>
+
+    <div class="card">
+        <div class="card-body">
+            <p class="mb-3">
+                <strong th:text="${leitor.nome}">Nome</strong><br>
+                <span class="text-muted">Login: </span><span th:text="${leitor.email}">email@exemplo.com</span>
+            </p>
+
+            <form th:action="@{/leitores/{id}/acesso(id=${leitor.id})}" th:object="${acessoForm}" method="post" novalidate>
+                <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Erro</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="senha" class="form-label">Senha <span class="text-muted small">(mín. 8 caracteres)</span></label>
+                        <input type="password" class="form-control" th:field="*{senha}" th:errorclass="is-invalid" autocomplete="new-password">
+                        <div class="invalid-feedback" th:errors="*{senha}">Erro</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="confirmarSenha" class="form-label">Confirmar senha</label>
+                        <input type="password" class="form-control" th:field="*{confirmarSenha}" th:errorclass="is-invalid" autocomplete="new-password">
+                        <div class="invalid-feedback" th:errors="*{confirmarSenha}">Erro</div>
+                    </div>
+                </div>
+
+                <p class="text-muted small mt-3 mb-0">
+                    Informe a senha ao leitor por um canal seguro. Ele pode trocá-la depois em "Alterar senha".
+                </p>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-key"></i> Salvar acesso</button>
+                    <a class="btn btn-outline-secondary" th:href="@{/leitores}">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

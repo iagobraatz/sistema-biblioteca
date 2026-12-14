@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.biblioteca.dto.EmprestimoResumo;
 import com.biblioteca.exception.RecursoNaoEncontradoException;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
@@ -20,12 +21,14 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class EmprestimoServiceTest {
@@ -149,5 +152,44 @@ class EmprestimoServiceTest {
 
         assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(14));
         assertThat(renovado.getRenovacoes()).isEqualTo(1);
+    }
+
+    @Test
+    void leitorRenovaOProprioEmprestimo() {
+        ReflectionTestUtils.setField(leitor, "id", 10L);
+        livro.emprestarExemplar();
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+
+        Emprestimo renovado = service.renovarDoLeitor(5L, 10L);
+
+        assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(14));
+    }
+
+    @Test
+    void leitorNaoRenovaEmprestimoDeOutroLeitor() {
+        ReflectionTestUtils.setField(leitor, "id", 10L);
+        livro.emprestarExemplar();
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+
+        assertThatThrownBy(() -> service.renovarDoLeitor(5L, 99L))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThat(emprestimo.getRenovacoes()).isZero();
+    }
+
+    @Test
+    void listaDoLeitorMostraAtivosPrimeiroEDepoisOHistorico() {
+        Emprestimo devolvido = new Emprestimo(livro, leitor, HOJE.minusDays(40), HOJE.minusDays(26));
+        devolvido.devolver(HOJE.minusDays(30), new BigDecimal("1.00"));
+        Emprestimo ativoLongo = new Emprestimo(livro, leitor, HOJE.minusDays(2), HOJE.plusDays(12));
+        Emprestimo ativoCurto = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        when(emprestimoRepository.findByLeitorIdOrderByDataEmprestimoDescIdDesc(10L))
+                .thenReturn(List.of(ativoLongo, ativoCurto, devolvido));
+
+        List<EmprestimoResumo> lista = service.listarDoLeitor(10L);
+
+        assertThat(lista).extracting(EmprestimoResumo::getDataPrevistaDevolucao)
+                .containsExactly(HOJE.plusDays(4), HOJE.plusDays(12), HOJE.minusDays(26));
     }
 }

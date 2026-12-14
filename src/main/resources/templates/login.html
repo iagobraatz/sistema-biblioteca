@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Entrar')}"></head>
+<body>
+<main class="container py-5" style="max-width: 440px;">
+    <div class="text-center mb-4">
+        <div class="display-5"><i class="bi bi-book-half"></i></div>
+        <h1 class="h3 mt-2">Biblioteca</h1>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-4">
+            <div class="alert alert-danger" th:if="${param.error}">E-mail ou senha inválidos.</div>
+            <div class="alert alert-info" th:if="${param.logout}">Você saiu do sistema.</div>
+            <div class="alert alert-success" th:if="${param.cadastrado}">Cadastro realizado! Entre com seu e-mail e senha.</div>
+
+            <form th:action="@{/login}" method="post">
+                <div class="mb-3">
+                    <label for="username" class="form-label">E-mail</label>
+                    <input type="text" class="form-control" id="username" name="username" autofocus required autocomplete="username">
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">Senha</label>
+                    <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Entrar</button>
+            </form>
+        </div>
+    </div>
+
+    <p class="text-center mt-3 mb-0">
+        Ainda não tem conta? <a th:href="@{/cadastro}">Cadastre-se como leitor</a>
+    </p>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
