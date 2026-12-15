@@ -5,13 +5,16 @@ import com.biblioteca.exception.RecursoNaoEncontradoException;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Leitor;
 import com.biblioteca.model.StatusEmprestimo;
+import com.biblioteca.model.Usuario;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LeitorRepository;
 import com.biblioteca.repository.UsuarioRepository;
+import com.biblioteca.util.Busca;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,8 +39,7 @@ public class LeitorService {
         if (busca == null || busca.isBlank()) {
             return leitorRepository.findAllByOrderByNomeAsc();
         }
-        String padrao = "%" + busca.trim().toLowerCase(Locale.ROOT) + "%";
-        return leitorRepository.buscar(padrao);
+        return leitorRepository.buscar(Busca.padraoLike(busca));
     }
 
     @Transactional(readOnly = true)
@@ -57,6 +59,9 @@ public class LeitorService {
             if (leitorRepository.existsByEmail(email)) {
                 throw new RegraNegocioException("Já existe um leitor cadastrado com este e-mail.");
             }
+            if (usuarioRepository.existsByEmail(email)) {
+                throw new RegraNegocioException("Já existe uma conta de acesso com este e-mail.");
+            }
             return leitorRepository.save(new Leitor(nome, email, telefone, LocalDate.now(clock)));
         }
 
@@ -64,12 +69,16 @@ public class LeitorService {
         if (leitorRepository.existsByEmailAndIdNot(email, leitor.getId())) {
             throw new RegraNegocioException("Já existe outro leitor cadastrado com este e-mail.");
         }
+        Optional<Usuario> conta = usuarioRepository.findByLeitorId(leitor.getId());
+        if (conta.isEmpty() && usuarioRepository.existsByEmail(email)) {
+            throw new RegraNegocioException("Já existe uma conta de acesso com este e-mail.");
+        }
         leitor.setNome(nome);
         leitor.setEmail(email);
         leitor.setTelefone(telefone);
 
         // se o leitor tem conta de acesso, o login (e-mail) e o nome acompanham o cadastro
-        usuarioRepository.findByLeitorId(leitor.getId()).ifPresent(usuario -> {
+        conta.ifPresent(usuario -> {
             if (usuarioRepository.existsByEmailAndIdNot(email, usuario.getId())) {
                 throw new RegraNegocioException("Já existe uma conta de acesso com este e-mail.");
             }

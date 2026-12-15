@@ -56,10 +56,12 @@ public class EmprestimoService {
     public Emprestimo registrar(Long livroId, Long leitorId) {
         LocalDate hoje = LocalDate.now(clock);
 
-        // trava a linha do livro: dois empréstimos ao mesmo tempo não levam o mesmo último exemplar
+        // trava a linha do livro (sempre antes do leitor, para evitar deadlock): dois empréstimos
+        // ao mesmo tempo não levam o mesmo último exemplar
         Livro livro = livroRepository.buscarParaAtualizar(livroId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Livro não encontrado (id " + livroId + ")."));
-        Leitor leitor = leitorRepository.findById(leitorId)
+        // trava também o leitor: duas requisições dele ao mesmo tempo não furam o limite de ativos
+        Leitor leitor = leitorRepository.buscarParaAtualizar(leitorId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Leitor não encontrado (id " + leitorId + ")."));
 
         if (!livro.temExemplarDisponivel()) {

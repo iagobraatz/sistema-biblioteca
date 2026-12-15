@@ -109,6 +109,11 @@ public class UsuarioService {
     }
 
     @Transactional(readOnly = true)
+    public boolean temAcesso(Long leitorId) {
+        return usuarioRepository.existsByLeitorId(leitorId);
+    }
+
+    @Transactional(readOnly = true)
     public Set<Long> leitoresComAcesso() {
         return new HashSet<>(usuarioRepository.listarLeitoresComAcesso());
     }

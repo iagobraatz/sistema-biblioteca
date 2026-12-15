@@ -101,7 +101,7 @@ public class LeitorController {
 
     private void prepararTelaDeAcesso(Long id, Model model) {
         model.addAttribute("leitor", leitorService.buscarPorId(id));
-        model.addAttribute("temAcesso", usuarioService.leitoresComAcesso().contains(id));
+        model.addAttribute("temAcesso", usuarioService.temAcesso(id));
     }
 
     @PostMapping("/{id}/excluir")

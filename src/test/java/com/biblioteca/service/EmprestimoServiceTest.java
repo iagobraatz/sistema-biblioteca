@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.biblioteca.dto.EmprestimoResumo;
+import com.biblioteca.dto.FiltroEmprestimo;
 import com.biblioteca.exception.RecursoNaoEncontradoException;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
@@ -59,7 +60,7 @@ class EmprestimoServiceTest {
 
     private void livroELeitorExistem() {
         when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(livro));
-        when(leitorRepository.findById(10L)).thenReturn(Optional.of(leitor));
+        when(leitorRepository.buscarParaAtualizar(10L)).thenReturn(Optional.of(leitor));
     }
 
     @Test
@@ -150,7 +151,7 @@ class EmprestimoServiceTest {
 
         Emprestimo renovado = service.renovar(5L);
 
-        assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(14));
+        assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(4 + 14));
         assertThat(renovado.getRenovacoes()).isEqualTo(1);
     }
 
@@ -163,7 +164,7 @@ class EmprestimoServiceTest {
 
         Emprestimo renovado = service.renovarDoLeitor(5L, 10L);
 
-        assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(14));
+        assertThat(renovado.getDataPrevistaDevolucao()).isEqualTo(HOJE.plusDays(4 + 14));
     }
 
     @Test
@@ -191,5 +192,29 @@ class EmprestimoServiceTest {
 
         assertThat(lista).extracting(EmprestimoResumo::getDataPrevistaDevolucao)
                 .containsExactly(HOJE.plusDays(4), HOJE.plusDays(12), HOJE.minusDays(26));
+    }
+
+    @Test
+    void naoDevolveEmprestimoQueJaFoiDevolvido() {
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        emprestimo.devolver(HOJE.minusDays(1), new BigDecimal("1.00"));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+
+        assertThatThrownBy(() -> service.devolver(5L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("já foi devolvido");
+    }
+
+    @Test
+    void filtroAtrasadosConsultaOsAtivosVencidosAntesDeHoje() {
+        Emprestimo atrasado = new Emprestimo(livro, leitor, HOJE.minusDays(20), HOJE.minusDays(6));
+        when(emprestimoRepository.findByStatusAndDataPrevistaDevolucaoBeforeOrderByDataPrevistaDevolucaoAscIdAsc(
+                StatusEmprestimo.ATIVO, HOJE)).thenReturn(List.of(atrasado));
+
+        List<EmprestimoResumo> lista = service.listar(FiltroEmprestimo.ATRASADOS);
+
+        assertThat(lista).hasSize(1);
+        assertThat(lista.get(0).isAtrasado()).isTrue();
+        assertThat(lista.get(0).getDiasAtraso()).isEqualTo(6);
     }
 }

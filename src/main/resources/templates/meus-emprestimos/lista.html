@@ -61,7 +61,8 @@
                     <td class="text-end" th:text="${e.multa.signum() gt 0} ? ${@fmt.moeda(e.multa)} : '—'">—</td>
                     <td class="text-end text-nowrap">
                         <form th:if="${e.podeRenovar}" th:action="@{/meus-emprestimos/{id}/renovar(id=${e.id})}"
-                              method="post" class="d-inline">
+                              method="post" class="d-inline"
+                              onsubmit="return confirm('Renovar este empréstimo? Cada empréstimo só pode ser renovado uma vez.');">
                             <button type="submit" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-arrow-repeat"></i> Renovar
                             </button>

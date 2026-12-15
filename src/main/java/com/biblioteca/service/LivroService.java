@@ -7,6 +7,7 @@ import com.biblioteca.model.Livro;
 import com.biblioteca.model.StatusEmprestimo;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LivroRepository;
+import com.biblioteca.util.Busca;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -28,8 +29,7 @@ public class LivroService {
         if (busca == null || busca.isBlank()) {
             return livroRepository.findAllByOrderByTituloAsc();
         }
-        String padrao = "%" + busca.trim().toLowerCase(Locale.ROOT) + "%";
-        return livroRepository.buscar(padrao);
+        return livroRepository.buscar(Busca.padraoLike(busca));
     }
 
     @Transactional(readOnly = true)

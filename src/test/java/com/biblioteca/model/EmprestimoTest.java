@@ -58,17 +58,26 @@ class EmprestimoTest {
     }
 
     @Test
-    void renovarEstendeOPrazoUmaVez() {
+    void renovarSomaOPrazoADataPrevistaUmaVez() {
         Emprestimo emprestimo = emprestimo();
         LocalDate hoje = LocalDate.of(2026, 12, 10);
 
         emprestimo.renovar(hoje, 14, 1);
 
-        assertThat(emprestimo.getDataPrevistaDevolucao()).isEqualTo(hoje.plusDays(14));
+        assertThat(emprestimo.getDataPrevistaDevolucao()).isEqualTo(PREVISTA.plusDays(14));
         assertThat(emprestimo.getRenovacoes()).isEqualTo(1);
         assertThatThrownBy(() -> emprestimo.renovar(hoje, 14, 1))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Limite de renovações");
+    }
+
+    @Test
+    void renovarNoDiaDaRetiradaAindaAcrescentaDias() {
+        Emprestimo emprestimo = emprestimo();
+
+        emprestimo.renovar(RETIRADA, 14, 1);
+
+        assertThat(emprestimo.getDataPrevistaDevolucao()).isAfter(PREVISTA);
     }
 
     @Test

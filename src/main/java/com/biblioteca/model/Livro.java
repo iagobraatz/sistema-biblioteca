@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "livro")
@@ -36,6 +37,11 @@ public class Livro {
 
     @Column(name = "exemplares_disponiveis", nullable = false)
     private int exemplaresDisponiveis;
+
+    /** Controle de concorrência otimista: edição do cadastro vs. empréstimos simultâneos. */
+    @Version
+    @Column(nullable = false)
+    private Long versao;
 
     protected Livro() {
         // exigido pelo JPA
@@ -71,7 +77,7 @@ public class Livro {
     /** Devolve um exemplar à estante. */
     public void devolverExemplar() {
         if (exemplaresDisponiveis >= exemplaresTotal) {
-            throw new IllegalStateException("Todos os exemplares de \"" + titulo + "\" já estão na estante.");
+            throw new RegraNegocioException("Todos os exemplares de \"" + titulo + "\" já estão na estante.");
         }
         exemplaresDisponiveis++;
     }

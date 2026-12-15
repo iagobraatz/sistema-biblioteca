@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -50,6 +51,11 @@ public class Emprestimo {
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal multa = BigDecimal.ZERO;
+
+    /** Controle de concorrência otimista: duas devoluções/renovações simultâneas não passam juntas. */
+    @Version
+    @Column(nullable = false)
+    private Long versao;
 
     protected Emprestimo() {
         // exigido pelo JPA
@@ -101,7 +107,8 @@ public class Emprestimo {
         if (renovacoes >= maxRenovacoes) {
             throw new RegraNegocioException("Limite de renovações atingido para este empréstimo.");
         }
-        this.dataPrevistaDevolucao = hoje.plusDays(prazoDias);
+        // soma o prazo à data prevista atual: a renovação sempre acrescenta dias, mesmo se feita cedo
+        this.dataPrevistaDevolucao = dataPrevistaDevolucao.plusDays(prazoDias);
         this.renovacoes++;
     }
 

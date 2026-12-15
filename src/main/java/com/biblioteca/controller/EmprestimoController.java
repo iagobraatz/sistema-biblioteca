@@ -54,9 +54,15 @@ public class EmprestimoController {
     }
 
     @PostMapping
-    public String registrar(@RequestParam("livroId") Long livroId,
-                            @RequestParam("leitorId") Long leitorId,
+    public String registrar(@RequestParam(name = "livroId", required = false) Long livroId,
+                            @RequestParam(name = "leitorId", required = false) Long leitorId,
                             RedirectAttributes redirect) {
+        if (livroId == null || leitorId == null) {
+            redirect.addFlashAttribute("erro", "Selecione o livro e o leitor.");
+            redirect.addFlashAttribute("livroSelecionado", livroId);
+            redirect.addFlashAttribute("leitorSelecionado", leitorId);
+            return "redirect:/emprestimos/novo";
+        }
         try {
             Emprestimo emprestimo = emprestimoService.registrar(livroId, leitorId);
             redirect.addFlashAttribute("sucesso", "Empréstimo registrado: \"" + emprestimo.getLivro().getTitulo()
@@ -65,6 +71,9 @@ public class EmprestimoController {
             return "redirect:/emprestimos?filtro=ativos";
         } catch (RegraNegocioException ex) {
             redirect.addFlashAttribute("erro", ex.getMessage());
+            // mantém as escolhas na tela, para o bibliotecário só corrigir o que for preciso
+            redirect.addFlashAttribute("livroSelecionado", livroId);
+            redirect.addFlashAttribute("leitorSelecionado", leitorId);
             return "redirect:/emprestimos/novo";
         }
     }

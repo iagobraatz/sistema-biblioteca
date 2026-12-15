@@ -2,8 +2,10 @@ package com.biblioteca.controller;
 
 import com.biblioteca.dto.CadastroForm;
 import com.biblioteca.exception.RegraNegocioException;
+import com.biblioteca.security.UsuarioLogado;
 import com.biblioteca.service.UsuarioService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -22,18 +24,28 @@ public class AuthController {
     }
 
     @GetMapping("/login")
-    public String login() {
+    public String login(@AuthenticationPrincipal UsuarioLogado usuario) {
+        if (usuario != null) {
+            return "redirect:/"; // já está logado
+        }
         return "login";
     }
 
     @GetMapping("/cadastro")
-    public String cadastro(Model model) {
+    public String cadastro(@AuthenticationPrincipal UsuarioLogado usuario, Model model) {
+        if (usuario != null) {
+            return "redirect:/";
+        }
         model.addAttribute("cadastroForm", new CadastroForm());
         return "cadastro";
     }
 
     @PostMapping("/cadastro")
-    public String cadastrar(@Valid @ModelAttribute("cadastroForm") CadastroForm form, BindingResult result) {
+    public String cadastrar(@Valid @ModelAttribute("cadastroForm") CadastroForm form, BindingResult result,
+                            @AuthenticationPrincipal UsuarioLogado usuario) {
+        if (usuario != null) {
+            return "redirect:/";
+        }
         if (!form.senhasConferem()) {
             result.rejectValue("confirmarSenha", "senhasDiferentes", "As senhas não conferem");
         }

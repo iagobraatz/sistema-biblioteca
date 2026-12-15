@@ -20,6 +20,7 @@ public class CadastroForm {
     private String telefone;
 
     @NotBlank(message = "Informe uma senha")
+    @Size(min = 8, max = 72, message = "A senha deve ter entre 8 e 72 caracteres")
     private String senha;
 
     @NotBlank(message = "Confirme a senha")

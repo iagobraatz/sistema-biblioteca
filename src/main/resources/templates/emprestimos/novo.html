@@ -23,16 +23,16 @@
                     <div class="col-md-6">
                         <label for="livroId" class="form-label">Livro *</label>
                         <select id="livroId" name="livroId" class="form-select" required>
-                            <option value="" selected disabled>Selecione um livro…</option>
-                            <option th:each="l : ${livros}" th:value="${l.id}"
+                            <option value="" disabled th:selected="${livroSelecionado == null}">Selecione um livro…</option>
+                            <option th:each="l : ${livros}" th:value="${l.id}" th:selected="${livroSelecionado == l.id}"
                                     th:text="${l.titulo + ' — ' + l.autor + ' (' + l.exemplaresDisponiveis + ' disp.)'}">Livro</option>
                         </select>
                     </div>
                     <div class="col-md-6">
                         <label for="leitorId" class="form-label">Leitor *</label>
                         <select id="leitorId" name="leitorId" class="form-select" required>
-                            <option value="" selected disabled>Selecione um leitor…</option>
-                            <option th:each="l : ${leitores}" th:value="${l.id}"
+                            <option value="" disabled th:selected="${leitorSelecionado == null}">Selecione um leitor…</option>
+                            <option th:each="l : ${leitores}" th:value="${l.id}" th:selected="${leitorSelecionado == l.id}"
                                     th:text="${l.nome + ' (' + l.email + ')'}">Leitor</option>
                         </select>
                     </div>

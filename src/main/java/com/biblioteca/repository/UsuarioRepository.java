@@ -19,6 +19,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     boolean existsByPapel(Papel papel);
 
+    boolean existsByLeitorId(Long leitorId);
+
     long deleteByLeitorId(Long leitorId);
 
     /** Ids dos leitores que já têm conta de acesso (para mostrar na lista de leitores). */

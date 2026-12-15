@@ -36,7 +36,7 @@ Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Securit
 |---|---|
 | Prazo do empréstimo | 14 dias |
 | Máximo de empréstimos ativos por leitor | 3 |
-| Renovações por empréstimo | 1 (reinicia o prazo de 14 dias a partir do dia da renovação) |
+| Renovações por empréstimo | 1 (soma 14 dias à data de devolução prevista; não vale para empréstimo em atraso) |
 | Multa por dia de atraso | R$ 1,00 (cobrada na devolução) |
 
 Também vale:
@@ -48,7 +48,8 @@ Também vale:
 - Livro ou leitor com empréstimo ativo **ou** com histórico de empréstimos não pode ser excluído.
 - ISBN e e-mail são únicos.
 - Ao alterar o total de exemplares de um livro, os que estão emprestados são preservados.
-- O empréstimo trava a linha do livro no banco (`PESSIMISTIC_WRITE`), evitando que dois empréstimos simultâneos levem o mesmo último exemplar.
+- Concorrência: o empréstimo trava as linhas do livro e do leitor no banco (`PESSIMISTIC_WRITE`), evitando que dois empréstimos simultâneos levem o mesmo último exemplar ou furem o limite por leitor. Devolução e renovação usam controle otimista (`@Version`), e um índice único parcial impede dois empréstimos ativos do mesmo livro para o mesmo leitor. Conflitos aparecem como uma mensagem amigável, não como erro 500.
+- A busca trata `%` e `_` digitados pelo usuário como texto comum.
 
 Os valores padrão ficam em `src/main/resources/application.properties` (`biblioteca.emprestimo.*`).
 
@@ -102,7 +103,7 @@ O administrador só é criado se ainda **não existir nenhum** (a senha do arqui
 
 **Testando o perfil de leitor:** entre como admin, abra *Leitores*, clique em **Acesso** em um leitor dos dados de exemplo e defina uma senha. Saia e entre com o e-mail dele. Ou crie uma conta nova em `/cadastro`.
 
-Na primeira execução o Flyway cria as tabelas (`V1`), insere dados de exemplo (`V2`: 10 livros, 5 leitores e alguns empréstimos, inclusive atrasados) e cria a tabela de usuários (`V3`). Se não quiser os dados de exemplo, apague `V2__dados_de_exemplo.sql` **antes** da primeira execução.
+Na primeira execução o Flyway cria as tabelas (`V1`), insere dados de exemplo (`V2`: 10 livros, 5 leitores e alguns empréstimos, inclusive atrasados) cria a tabela de usuários (`V3`) e adiciona o controle de concorrência e as restrições extras (`V4`). Se não quiser os dados de exemplo, apague `V2__dados_de_exemplo.sql` **antes** da primeira execução.
 
 ### Testes
 

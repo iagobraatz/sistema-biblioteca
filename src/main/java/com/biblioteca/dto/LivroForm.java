@@ -21,7 +21,7 @@ public class LivroForm {
     private String autor;
 
     @NotBlank(message = "Informe o ISBN")
-    @Size(max = 20, message = "ISBN muito longo")
+    @Size(max = 30, message = "ISBN muito longo")
     private String isbn;
 
     @Size(max = 80, message = "A categoria pode ter no máximo 80 caracteres")

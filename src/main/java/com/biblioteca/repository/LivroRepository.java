@@ -19,13 +19,13 @@ public interface LivroRepository extends JpaRepository<Livro, Long> {
 
     List<Livro> findByExemplaresDisponiveisGreaterThanOrderByTituloAsc(int minimo);
 
-    /** Busca por título, autor, ISBN ou categoria. O padrão já vem em minúsculas e com %. */
+    /** Busca por título, autor, ISBN ou categoria. O padrão vem de Busca.padraoLike (minúsculas, com % e escape '!'). */
     @Query("""
             select l from Livro l
-            where lower(l.titulo) like :padrao
-               or lower(l.autor) like :padrao
-               or lower(l.isbn) like :padrao
-               or lower(coalesce(l.categoria, '')) like :padrao
+            where lower(l.titulo) like :padrao escape '!'
+               or lower(l.autor) like :padrao escape '!'
+               or lower(l.isbn) like :padrao escape '!'
+               or lower(coalesce(l.categoria, '')) like :padrao escape '!'
             order by l.titulo
             """)
     List<Livro> buscar(@Param("padrao") String padrao);

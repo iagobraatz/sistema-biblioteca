@@ -14,7 +14,7 @@
 
     <form th:action="@{/livros}" method="get" class="row g-2 mb-3">
         <div class="col">
-            <input type="search" name="busca" class="form-control" th:value="${busca}"
+            <input type="search" name="busca" class="form-control" th:value="${busca}" aria-label="Buscar livros"
                    placeholder="Buscar por título, autor, ISBN ou categoria">
         </div>
         <div class="col-auto">

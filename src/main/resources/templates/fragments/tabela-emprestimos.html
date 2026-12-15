@@ -34,13 +34,15 @@
         <td th:if="${acoes}" class="text-end text-nowrap">
             <th:block th:if="${e.ativo}">
                 <form th:if="${e.podeRenovar}" th:action="@{/emprestimos/{id}/renovar(id=${e.id})}"
-                      method="post" class="d-inline">
+                      method="post" class="d-inline"
+                      onsubmit="return confirm('Renovar este empréstimo? Cada empréstimo só pode ser renovado uma vez.');">
                     <input type="hidden" name="filtro" th:value="${filtro}">
                     <button type="submit" class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-arrow-repeat"></i> Renovar
                     </button>
                 </form>
-                <form th:action="@{/emprestimos/{id}/devolver(id=${e.id})}" method="post" class="d-inline">
+                <form th:action="@{/emprestimos/{id}/devolver(id=${e.id})}" method="post" class="d-inline"
+                      onsubmit="return confirm('Registrar a devolução deste livro?');">
                     <input type="hidden" name="filtro" th:value="${filtro}">
                     <button type="submit" class="btn btn-sm btn-success">
                         <i class="bi bi-check2-circle"></i> Devolver
