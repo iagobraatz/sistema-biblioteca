@@ -86,18 +86,15 @@ public class EmprestimoService {
 
     @Transactional
     public Emprestimo devolver(Long id) {
-        Emprestimo emprestimo = buscarEntidade(id);
+        Emprestimo emprestimo = carregarTravandoOLivro(id);
         emprestimo.devolver(LocalDate.now(clock), multaPorDia); // valida se ainda está ativo
-
-        Livro livro = livroRepository.buscarParaAtualizar(emprestimo.getLivro().getId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Livro do empréstimo não encontrado."));
-        livro.devolverExemplar();
+        emprestimo.getLivro().devolverExemplar();
         return emprestimo;
     }
 
     @Transactional
     public Emprestimo renovar(Long id) {
-        Emprestimo emprestimo = buscarEntidade(id);
+        Emprestimo emprestimo = carregarTravandoOLivro(id);
         emprestimo.renovar(LocalDate.now(clock), prazoDias, maxRenovacoes);
         return emprestimo;
     }
@@ -105,7 +102,7 @@ public class EmprestimoService {
     /** Renovação feita pelo próprio leitor: só vale para empréstimos dele. */
     @Transactional
     public Emprestimo renovarDoLeitor(Long id, Long leitorId) {
-        Emprestimo emprestimo = buscarEntidade(id);
+        Emprestimo emprestimo = carregarTravandoOLivro(id);
         if (!emprestimo.getLeitor().getId().equals(leitorId)) {
             // não revela que o empréstimo existe e pertence a outra pessoa
             throw new RecursoNaoEncontradoException("Empréstimo não encontrado (id " + id + ").");
@@ -171,6 +168,21 @@ public class EmprestimoService {
 
     public BigDecimal getMultaPorDia() {
         return multaPorDia;
+    }
+
+    /**
+     * O livro funciona como "fechadura" de todas as operações sobre os seus empréstimos
+     * (registrar, devolver e renovar). Aqui ele é travado ANTES de o empréstimo ser lido: quem chega
+     * depois espera o commit do primeiro e já enxerga o estado atualizado (por exemplo, "já foi
+     * devolvido"), em vez de trabalhar com dados antigos e cair num conflito.
+     */
+    private Emprestimo carregarTravandoOLivro(Long emprestimoId) {
+        Long livroId = emprestimoRepository.buscarIdDoLivro(emprestimoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Empréstimo não encontrado (id " + emprestimoId + ")."));
+        livroRepository.buscarParaAtualizar(livroId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Livro do empréstimo não encontrado."));
+        return buscarEntidade(emprestimoId);
     }
 
     private Emprestimo buscarEntidade(Long id) {

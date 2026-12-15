@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface EmprestimoRepository extends JpaRepository<Emprestimo, Long> {
 
@@ -34,6 +36,10 @@ public interface EmprestimoRepository extends JpaRepository<Emprestimo, Long> {
 
     @EntityGraph(attributePaths = {"livro", "leitor"})
     List<Emprestimo> findByLeitorIdOrderByDataEmprestimoDescIdDesc(Long leitorId);
+
+    /** Só o id do livro (consulta escalar): não carrega o empréstimo, então não "congela" um estado antigo dele. */
+    @Query("select e.livro.id from Emprestimo e where e.id = :id")
+    Optional<Long> buscarIdDoLivro(@Param("id") Long id);
 
     // --- contagens e verificações das regras de negócio ---
 

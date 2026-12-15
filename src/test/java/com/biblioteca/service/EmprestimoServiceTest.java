@@ -58,6 +58,12 @@ class EmprestimoServiceTest {
         leitor = new Leitor("Ana Souza", "ana@example.com", null, HOJE.minusDays(30));
     }
 
+    /** O empréstimo 5 pertence ao livro 1: devolver/renovar travam o livro antes de ler o empréstimo. */
+    private void emprestimo5TemOLivro() {
+        when(emprestimoRepository.buscarIdDoLivro(5L)).thenReturn(Optional.of(1L));
+        when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(livro));
+    }
+
     private void livroELeitorExistem() {
         when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(livro));
         when(leitorRepository.buscarParaAtualizar(10L)).thenReturn(Optional.of(leitor));
@@ -133,7 +139,7 @@ class EmprestimoServiceTest {
         livro.emprestarExemplar(); // 1 disponível
         Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(20), HOJE.minusDays(6));
         when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
-        when(livroRepository.buscarParaAtualizar(any())).thenReturn(Optional.of(livro));
+        emprestimo5TemOLivro();
 
         Emprestimo devolvido = service.devolver(5L);
 
@@ -148,6 +154,7 @@ class EmprestimoServiceTest {
         livro.emprestarExemplar();
         Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
         when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
 
         Emprestimo renovado = service.renovar(5L);
 
@@ -161,6 +168,7 @@ class EmprestimoServiceTest {
         livro.emprestarExemplar();
         Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
         when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
 
         Emprestimo renovado = service.renovarDoLeitor(5L, 10L);
 
@@ -173,6 +181,7 @@ class EmprestimoServiceTest {
         livro.emprestarExemplar();
         Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
         when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
 
         assertThatThrownBy(() -> service.renovarDoLeitor(5L, 99L))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
@@ -199,6 +208,7 @@ class EmprestimoServiceTest {
         Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
         emprestimo.devolver(HOJE.minusDays(1), new BigDecimal("1.00"));
         when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
 
         assertThatThrownBy(() -> service.devolver(5L))
                 .isInstanceOf(RegraNegocioException.class)
@@ -216,5 +226,12 @@ class EmprestimoServiceTest {
         assertThat(lista).hasSize(1);
         assertThat(lista.get(0).isAtrasado()).isTrue();
         assertThat(lista.get(0).getDiasAtraso()).isEqualTo(6);
+    }
+
+    @Test
+    void devolverEmprestimoInexistenteFalha() {
+        assertThatThrownBy(() -> service.devolver(404L))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(livroRepository, never()).buscarParaAtualizar(any());
     }
 }
