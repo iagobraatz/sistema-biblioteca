@@ -1,5 +1,6 @@
 package com.biblioteca.security;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -8,6 +9,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 /**
  * Regras de acesso por papel:
@@ -24,7 +26,12 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filtroDeSeguranca(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filtroDeSeguranca(HttpSecurity http, ObjectProvider<BloqueioDeConta> bloqueio)
+            throws Exception {
+        // contas desativadas pelo admin são desconectadas na próxima requisição
+        // (nos testes da camada web não há esse bean, e o filtro simplesmente não é adicionado)
+        bloqueio.ifAvailable(b -> http.addFilterAfter(new ContaAtivaFilter(b), SecurityContextHolderFilter.class));
+
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/login", "/cadastro", "/error").permitAll()

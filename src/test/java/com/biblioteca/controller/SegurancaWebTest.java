@@ -119,7 +119,8 @@ class SegurancaWebTest {
     @Test
     void leitorNaoGravaNemExcluiNada() throws Exception {
         for (String url : List.of("/livros", "/livros/1/excluir", "/leitores", "/leitores/1/excluir",
-                "/leitores/1/acesso", "/emprestimos", "/emprestimos/5/devolver", "/emprestimos/5/renovar")) {
+                "/leitores/1/acesso", "/leitores/1/acesso/desativar", "/leitores/1/acesso/ativar",
+                "/emprestimos", "/emprestimos/5/devolver", "/emprestimos/5/renovar")) {
             mockMvc.perform(post(url).with(user(leitor())).with(csrf()))
                     .andExpect(status().isForbidden());
         }
@@ -158,6 +159,19 @@ class SegurancaWebTest {
     void administradorAcessaAsListasDeGestao() throws Exception {
         mockMvc.perform(get("/livros").with(user(admin()))).andExpect(status().isOk());
         mockMvc.perform(get("/leitores").with(user(admin()))).andExpect(status().isOk());
+    }
+
+    @Test
+    void administradorDesativaEReativaOAcessoDeUmLeitor() throws Exception {
+        mockMvc.perform(post("/leitores/1/acesso/desativar").with(user(admin())).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/leitores"));
+        verify(usuarioService).alterarSituacaoDoAcesso(1L, false);
+
+        mockMvc.perform(post("/leitores/1/acesso/ativar").with(user(admin())).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/leitores"));
+        verify(usuarioService).alterarSituacaoDoAcesso(1L, true);
     }
 
     @Test

@@ -34,7 +34,7 @@ public class LeitorController {
     public String listar(@RequestParam(name = "busca", required = false) String busca, Model model) {
         model.addAttribute("leitores", leitorService.listar(busca));
         model.addAttribute("busca", busca);
-        model.addAttribute("comAcesso", usuarioService.leitoresComAcesso());
+        model.addAttribute("acessos", usuarioService.situacaoDosAcessos());
         return "leitores/lista";
     }
 
@@ -97,6 +97,26 @@ public class LeitorController {
         }
         prepararTelaDeAcesso(id, model);
         return "leitores/acesso";
+    }
+
+    @PostMapping("/{id}/acesso/desativar")
+    public String desativarAcesso(@PathVariable("id") Long id, RedirectAttributes redirect) {
+        return alterarSituacaoDoAcesso(id, false, "Acesso desativado. O leitor foi desconectado e não consegue entrar até ser reativado.", redirect);
+    }
+
+    @PostMapping("/{id}/acesso/ativar")
+    public String ativarAcesso(@PathVariable("id") Long id, RedirectAttributes redirect) {
+        return alterarSituacaoDoAcesso(id, true, "Acesso reativado.", redirect);
+    }
+
+    private String alterarSituacaoDoAcesso(Long id, boolean ativo, String mensagem, RedirectAttributes redirect) {
+        try {
+            usuarioService.alterarSituacaoDoAcesso(id, ativo);
+            redirect.addFlashAttribute("sucesso", mensagem);
+        } catch (RegraNegocioException ex) {
+            redirect.addFlashAttribute("erro", ex.getMessage());
+        }
+        return "redirect:/leitores";
     }
 
     private void prepararTelaDeAcesso(Long id, Model model) {

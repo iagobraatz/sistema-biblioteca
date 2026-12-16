@@ -85,6 +85,10 @@ public class Usuario {
         return ativo;
     }
 
+    public void setAtivo(boolean ativo) {
+        this.ativo = ativo;
+    }
+
     public Long getLeitorId() {
         return leitorId;
     }

@@ -154,4 +154,33 @@ class UsuarioServiceTest {
         assertThat(admin.getEmail()).isEqualTo("admin@biblioteca.local");
         assertThat(admin.getLeitorId()).isNull();
     }
+
+    @Test
+    void desativarEReativarOAcessoDeUmLeitor() {
+        Usuario conta = new Usuario("Ana Souza", "ana@example.com", "hash", Papel.USUARIO, 10L);
+        when(usuarioRepository.findByLeitorId(10L)).thenReturn(Optional.of(conta));
+
+        service.alterarSituacaoDoAcesso(10L, false);
+        assertThat(conta.isAtivo()).isFalse();
+
+        service.alterarSituacaoDoAcesso(10L, true);
+        assertThat(conta.isAtivo()).isTrue();
+    }
+
+    @Test
+    void naoAlteraSituacaoDeLeitorSemAcesso() {
+        assertThatThrownBy(() -> service.alterarSituacaoDoAcesso(10L, false))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("ainda não tem acesso");
+    }
+
+    @Test
+    void situacaoDosAcessosMostraAtivosEDesativados() {
+        Usuario ativa = new Usuario("Ana", "ana@example.com", "hash", Papel.USUARIO, 10L);
+        Usuario desativada = new Usuario("Bruno", "bruno@example.com", "hash", Papel.USUARIO, 11L);
+        desativada.setAtivo(false);
+        when(usuarioRepository.findByLeitorIdIsNotNull()).thenReturn(java.util.List.of(ativa, desativada));
+
+        assertThat(service.situacaoDosAcessos()).containsEntry(10L, true).containsEntry(11L, false);
+    }
 }

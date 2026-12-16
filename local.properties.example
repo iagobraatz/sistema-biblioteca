@@ -10,6 +10,11 @@ biblioteca.admin.senha=COLOQUE_UMA_SENHA_FORTE_PARA_O_ADMIN
 # biblioteca.admin.email=admin@biblioteca.local
 # biblioteca.admin.nome=Administrador
 
+# Usando o PostgreSQL do compose.yaml (docker compose up -d), troque as 3 linhas de banco por:
+# spring.datasource.url=jdbc:postgresql://localhost:5433/biblioteca
+# spring.datasource.username=biblioteca
+# spring.datasource.password=biblioteca
+
 # Opcional: só se o seu banco não for o "postgres" na porta 5432
 # spring.datasource.url=jdbc:postgresql://localhost:5432/biblioteca
 # spring.datasource.username=postgres

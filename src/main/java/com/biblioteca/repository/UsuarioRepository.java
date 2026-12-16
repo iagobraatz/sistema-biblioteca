@@ -5,7 +5,6 @@ import com.biblioteca.model.Usuario;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
@@ -23,7 +22,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     long deleteByLeitorId(Long leitorId);
 
-    /** Ids dos leitores que já têm conta de acesso (para mostrar na lista de leitores). */
-    @Query("select u.leitorId from Usuario u where u.leitorId is not null")
-    List<Long> listarLeitoresComAcesso();
+    /** Contas ligadas a um leitor (para mostrar a situação do acesso na lista de leitores). */
+    List<Usuario> findByLeitorIdIsNotNull();
+
+    /** Usado a cada requisição para desconectar quem foi desativado: só confere, não carrega a conta. */
+    boolean existsByIdAndAtivoFalse(Long id);
 }

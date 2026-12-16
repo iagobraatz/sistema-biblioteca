@@ -12,7 +12,7 @@ Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Securit
 |---|---|---|
 | Catálogo de livros (consulta e busca) | ✅ | ✅ |
 | Cadastrar, editar e excluir livros | ✅ | ❌ |
-| Gerenciar leitores e liberar acessos | ✅ | ❌ |
+| Gerenciar leitores, liberar acessos e ativar/desativar contas | ✅ | ❌ |
 | Registrar empréstimos e devoluções | ✅ | ❌ |
 | Painel geral (atrasos, totais) | ✅ | ❌ |
 | Ver os **próprios** empréstimos, prazos, atraso e multa estimada | ❌ | ✅ |
@@ -21,6 +21,7 @@ Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Securit
 
 - O **administrador inicial** é criado na primeira execução, com a senha definida em `local.properties` (veja abaixo).
 - O **leitor** pode se cadastrar sozinho em `/cadastro` ou receber o acesso do administrador (Leitores → **Acesso**).
+- Se o administrador **desativa** o acesso de um leitor, ele é desconectado na próxima requisição (um filtro confere a conta a cada acesso) e não consegue mais entrar até ser reativado. Leitores com histórico, que não podem ser excluídos, podem ser bloqueados assim.
 - As senhas são guardadas com **BCrypt**; os formulários têm proteção **CSRF**; o leitor só acessa os próprios dados (o id vem da sessão, nunca da URL).
 
 ## Funcionalidades
@@ -89,6 +90,16 @@ biblioteca.admin.senha=SENHA_DO_ADMIN   # mínimo de 8 caracteres
 
 O `local.properties` está no `.gitignore` e **não deve ser commitado**. Alternativa: variáveis de ambiente (`SPRING_DATASOURCE_PASSWORD` e `BIBLIOTECA_ADMIN_SENHA`).
 
+#### Alternativa: PostgreSQL com Docker Compose
+
+Se preferir não instalar o PostgreSQL, o `compose.yaml` sobe um banco pronto na porta **5433**:
+
+```bash
+docker compose up -d
+```
+
+e no `local.properties` use a URL `jdbc:postgresql://localhost:5433/biblioteca`, usuário `biblioteca` e senha `biblioteca` (veja o `local.properties.example`).
+
 ### 3. Subir a aplicação
 
 ```bash
@@ -127,7 +138,7 @@ A cada `push` e a cada *pull request*, o GitHub Actions (`.github/workflows/ci.y
 src/main/java/com/biblioteca
 ├── config/        # beans de configuração (Clock)
 ├── controller/    # camada web (Spring MVC + Thymeleaf)
-├── security/      # Spring Security: regras de acesso, usuário logado, admin inicial
+├── security/      # Spring Security: regras de acesso, usuário logado, admin inicial, desconexão de contas desativadas
 ├── dto/           # formulários e objetos de visualização
 ├── exception/     # exceções de negócio e tratamento global
 ├── model/         # entidades JPA (Livro, Leitor, Emprestimo)

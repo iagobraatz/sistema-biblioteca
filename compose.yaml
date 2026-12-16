@@ -1,0 +1,31 @@
+# PostgreSQL local para desenvolvimento (alternativa a instalar o PostgreSQL na máquina).
+#
+#   docker compose up -d      # sobe o banco
+#   docker compose down       # para (os dados ficam guardados no volume)
+#   docker compose down -v    # para e APAGA os dados
+#
+# A porta do host é 5433 para não colidir com um PostgreSQL já instalado (5432).
+# Credenciais abaixo servem só para desenvolvimento local.
+name: biblioteca
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: biblioteca-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: biblioteca
+      POSTGRES_USER: biblioteca
+      POSTGRES_PASSWORD: biblioteca
+    ports:
+      - "5433:5432"
+    volumes:
+      - biblioteca-dados:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U biblioteca -d biblioteca"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  biblioteca-dados:

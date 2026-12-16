@@ -11,10 +11,10 @@ import com.biblioteca.repository.UsuarioRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,9 +113,22 @@ public class UsuarioService {
         return usuarioRepository.existsByLeitorId(leitorId);
     }
 
+    /** id do leitor -> true se o acesso está ativo, false se foi desativado (leitor sem conta não aparece). */
     @Transactional(readOnly = true)
-    public Set<Long> leitoresComAcesso() {
-        return new HashSet<>(usuarioRepository.listarLeitoresComAcesso());
+    public Map<Long, Boolean> situacaoDosAcessos() {
+        Map<Long, Boolean> situacao = new HashMap<>();
+        for (Usuario usuario : usuarioRepository.findByLeitorIdIsNotNull()) {
+            situacao.put(usuario.getLeitorId(), usuario.isAtivo());
+        }
+        return situacao;
+    }
+
+    /** Ativa ou desativa o acesso de um leitor (quem está logado é desconectado na próxima requisição). */
+    @Transactional
+    public void alterarSituacaoDoAcesso(Long leitorId, boolean ativo) {
+        Usuario usuario = usuarioRepository.findByLeitorId(leitorId)
+                .orElseThrow(() -> new RegraNegocioException("Este leitor ainda não tem acesso liberado."));
+        usuario.setAtivo(ativo);
     }
 
     private static void validarSenha(String senha) {
