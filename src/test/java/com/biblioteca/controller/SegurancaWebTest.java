@@ -1,5 +1,7 @@
 package com.biblioteca.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -22,6 +24,7 @@ import com.biblioteca.service.DashboardService;
 import com.biblioteca.service.EmprestimoService;
 import com.biblioteca.service.LeitorService;
 import com.biblioteca.service.LivroService;
+import com.biblioteca.service.ReservaService;
 import com.biblioteca.service.UsuarioService;
 import com.biblioteca.util.Formatador;
 import java.time.LocalDate;
@@ -30,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -54,6 +58,8 @@ class SegurancaWebTest {
     private EmprestimoService emprestimoService;
     @MockitoBean
     private DashboardService dashboardService;
+    @MockitoBean
+    private ReservaService reservaService;
 
     private static UsuarioLogado admin() {
         return new UsuarioLogado(new Usuario("Administrador", "admin@biblioteca.local", "hash", Papel.ADMIN, null));
@@ -110,7 +116,7 @@ class SegurancaWebTest {
     @Test
     void leitorRecebe403NasAreasDoAdministrador() throws Exception {
         for (String url : List.of("/leitores", "/leitores/novo", "/leitores/1/acesso",
-                "/livros/novo", "/livros/1/editar", "/emprestimos", "/emprestimos/novo")) {
+                "/livros/novo", "/livros/1/editar", "/emprestimos", "/emprestimos/novo", "/reservas")) {
             mockMvc.perform(get(url).with(user(leitor())))
                     .andExpect(status().isForbidden());
         }
@@ -120,10 +126,48 @@ class SegurancaWebTest {
     void leitorNaoGravaNemExcluiNada() throws Exception {
         for (String url : List.of("/livros", "/livros/1/excluir", "/leitores", "/leitores/1/excluir",
                 "/leitores/1/acesso", "/leitores/1/acesso/desativar", "/leitores/1/acesso/ativar",
+                "/reservas", "/reservas/1/cancelar",
                 "/emprestimos", "/emprestimos/5/devolver", "/emprestimos/5/renovar")) {
             mockMvc.perform(post(url).with(user(leitor())).with(csrf()))
                     .andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    void leitorVeAsPropriasReservas() throws Exception {
+        mockMvc.perform(get("/minhas-reservas").with(user(leitor())))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void leitorReservaUsandoOIdDaSessaoMesmoSeTentarForjarOutro() throws Exception {
+        mockMvc.perform(post("/minhas-reservas")
+                        .param("livroId", "3")
+                        .param("leitorId", "99") // tentativa de reservar em nome de outro leitor: ignorada
+                        .with(user(leitor())).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/minhas-reservas"));
+
+        verify(reservaService).reservar(3L, 10L);
+    }
+
+    @Test
+    void leitorCancelaReservaUsandoOIdDaSessao() throws Exception {
+        mockMvc.perform(post("/minhas-reservas/8/cancelar").with(user(leitor())).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/minhas-reservas"));
+
+        verify(reservaService).cancelarDoLeitor(8L, 10L);
+    }
+
+    @Test
+    void leitorNaoCancelaReservaDeOutraPessoa() throws Exception {
+        when(reservaService.cancelarDoLeitor(9L, 10L))
+                .thenThrow(new RecursoNaoEncontradoException("Reserva não encontrada (id 9)."));
+
+        mockMvc.perform(post("/minhas-reservas/9/cancelar").with(user(leitor())).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("erro"));
     }
 
     @Test
@@ -159,6 +203,25 @@ class SegurancaWebTest {
     void administradorAcessaAsListasDeGestao() throws Exception {
         mockMvc.perform(get("/livros").with(user(admin()))).andExpect(status().isOk());
         mockMvc.perform(get("/leitores").with(user(admin()))).andExpect(status().isOk());
+    }
+
+    @Test
+    void administradorVeECancelaReservas() throws Exception {
+        when(emprestimoService.pesquisar(any(), any(), anyInt())).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/reservas").with(user(admin()))).andExpect(status().isOk());
+        mockMvc.perform(get("/emprestimos").with(user(admin()))).andExpect(status().isOk());
+
+        mockMvc.perform(post("/reservas/4/cancelar").with(user(admin())).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reservas"));
+        verify(reservaService).cancelarComoAdmin(4L);
+    }
+
+    @Test
+    void administradorNaoUsaAsReservasDoLeitor() throws Exception {
+        mockMvc.perform(get("/minhas-reservas").with(user(admin())))
+                .andExpect(status().isForbidden());
     }
 
     @Test

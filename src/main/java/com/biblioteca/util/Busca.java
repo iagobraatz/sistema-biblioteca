@@ -11,8 +11,9 @@ public final class Busca {
     private Busca() {
     }
 
+    /** Sem termo (nulo ou em branco), o padrão "%%" casa com tudo. */
     public static String padraoLike(String termo) {
-        String texto = termo.trim().toLowerCase(Locale.ROOT)
+        String texto = (termo == null ? "" : termo).trim().toLowerCase(Locale.ROOT)
                 .replace("!", "!!")
                 .replace("%", "!%")
                 .replace("_", "!_");

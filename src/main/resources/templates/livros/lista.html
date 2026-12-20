@@ -34,6 +34,7 @@
                     <th>Categoria</th>
                     <th>Ano</th>
                     <th class="text-center">Disponíveis</th>
+                    <th th:unless="${usuarioLogado.admin}">Reserva</th>
                     <th class="text-end" th:if="${usuarioLogado.admin}">Ações</th>
                 </tr>
                 </thead>
@@ -48,6 +49,22 @@
                         <span class="badge" th:classappend="${livro.exemplaresDisponiveis == 0} ? 'text-bg-danger' : 'text-bg-success'"
                               th:text="${livro.exemplaresDisponiveis} + ' / ' + ${livro.exemplaresTotal}">1 / 1</span>
                     </td>
+                    <td th:unless="${usuarioLogado.admin}">
+                        <th:block th:if="${minhasReservas.containsKey(livro.id)}">
+                            <a class="badge text-bg-info text-decoration-none" th:href="@{/minhas-reservas}"
+                               th:text="${minhasReservas.get(livro.id).pronta} ? 'Pronta para retirar' : ('Na fila: ' + ${minhasReservas.get(livro.id).posicao} + 'º')">Reservado</a>
+                        </th:block>
+                        <th:block th:unless="${minhasReservas.containsKey(livro.id)}">
+                            <form th:if="${semExemplarLivre.contains(livro.id)}" th:action="@{/minhas-reservas}"
+                                  method="post" class="d-inline">
+                                <input type="hidden" name="livroId" th:value="${livro.id}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-bookmark-plus"></i> Reservar
+                                </button>
+                            </form>
+                            <span th:unless="${semExemplarLivre.contains(livro.id)}" class="text-muted small">—</span>
+                        </th:block>
+                    </td>
                     <td class="text-end text-nowrap" th:if="${usuarioLogado.admin}">
                         <a class="btn btn-sm btn-outline-secondary" th:href="@{/livros/{id}/editar(id=${livro.id})}">
                             <i class="bi bi-pencil"></i> Editar
@@ -61,7 +78,7 @@
                     </td>
                 </tr>
                 <tr th:if="${livros.isEmpty()}">
-                    <td th:colspan="${usuarioLogado.admin} ? 7 : 6" class="text-center text-muted py-4">Nenhum livro encontrado.</td>
+                    <td colspan="7" class="text-center text-muted py-4">Nenhum livro encontrado.</td>
                 </tr>
                 </tbody>
             </table>

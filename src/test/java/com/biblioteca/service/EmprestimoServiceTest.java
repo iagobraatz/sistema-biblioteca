@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.biblioteca.config.RegrasEmprestimo;
 import com.biblioteca.dto.EmprestimoResumo;
 import com.biblioteca.dto.FiltroEmprestimo;
 import com.biblioteca.exception.RecursoNaoEncontradoException;
@@ -14,6 +15,7 @@ import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
 import com.biblioteca.model.Leitor;
 import com.biblioteca.model.Livro;
+import com.biblioteca.model.Reserva;
 import com.biblioteca.model.StatusEmprestimo;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LeitorRepository;
@@ -22,13 +24,19 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,6 +51,8 @@ class EmprestimoServiceTest {
     private LivroRepository livroRepository;
     @Mock
     private LeitorRepository leitorRepository;
+    @Mock
+    private ReservaService reservaService;
 
     private EmprestimoService service;
     private Livro livro;
@@ -51,8 +61,9 @@ class EmprestimoServiceTest {
     @BeforeEach
     void preparar() {
         Clock relogioFixo = Clock.fixed(HOJE.atTime(12, 0).atZone(ZONA).toInstant(), ZONA);
+        // regras padrão: 14 dias, 3 empréstimos ativos, 1 renovação, multa de R$ 1,00 por dia
         service = new EmprestimoService(emprestimoRepository, livroRepository, leitorRepository,
-                relogioFixo, 14, 3, 1, new BigDecimal("1.00"));
+                reservaService, relogioFixo, new RegrasEmprestimo());
 
         livro = new Livro("Dom Casmurro", "Machado de Assis", "9780000000001", "Romance", 1899, 2);
         leitor = new Leitor("Ana Souza", "ana@example.com", null, HOJE.minusDays(30));
@@ -233,5 +244,100 @@ class EmprestimoServiceTest {
         assertThatThrownBy(() -> service.devolver(404L))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
         verify(livroRepository, never()).buscarParaAtualizar(any());
+    }
+
+    // ---------------------------------------------------------------- reservas
+
+    @Test
+    void recusaEmprestimoQuandoOsExemplaresLivresEstaoSeparadosParaOutrosLeitores() {
+        livroELeitorExistem();
+        when(reservaService.exemplaresReservados(1L)).thenReturn(2); // os 2 exemplares estão separados
+
+        assertThatThrownBy(() -> service.registrar(1L, 10L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("reservados para outros leitores");
+        verify(emprestimoRepository, never()).save(any(Emprestimo.class));
+    }
+
+    @Test
+    void leitorComReservaProntaRetiraOLivroEAReservaViraAtendida() {
+        livroELeitorExistem();
+        Reserva reserva = new Reserva(livro, leitor, HOJE.minusDays(3));
+        reserva.promover(HOJE.plusDays(2));
+        when(reservaService.reservaProntaDoLeitor(1L, 10L)).thenReturn(Optional.of(reserva));
+        when(emprestimoRepository.save(any(Emprestimo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Emprestimo emprestimo = service.registrar(1L, 10L);
+
+        assertThat(emprestimo.getStatus()).isEqualTo(StatusEmprestimo.ATIVO);
+        assertThat(reserva.getStatus()).isEqualTo(com.biblioteca.model.StatusReserva.ATENDIDA);
+        assertThat(livro.getExemplaresDisponiveis()).isEqualTo(1);
+    }
+
+    @Test
+    void registrarAtualizaAFilaDeReservasAntesDeDecidir() {
+        livroELeitorExistem();
+        when(emprestimoRepository.save(any(Emprestimo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.registrar(1L, 10L);
+
+        verify(reservaService).reconciliarFila(livro, HOJE);
+    }
+
+    @Test
+    void devolverAtualizaAFilaParaSepararOExemplarDevolvido() {
+        livro.emprestarExemplar();
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(5), HOJE.plusDays(9));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
+
+        service.devolver(5L);
+
+        verify(reservaService).reconciliarFila(livro, HOJE);
+    }
+
+    // ---------------------------------------------------------------- pesquisa paginada
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void pesquisaDeAtrasadosFiltraAtivosVencidosAntesDeHoje() {
+        Emprestimo atrasado = new Emprestimo(livro, leitor, HOJE.minusDays(20), HOJE.minusDays(6));
+        Page<Emprestimo> pagina = new PageImpl<>(List.of(atrasado), PageRequest.of(0, 10), 1);
+        when(emprestimoRepository.pesquisar(any(), any(), any(), any())).thenReturn(pagina);
+
+        Page<EmprestimoResumo> resultado = service.pesquisar(FiltroEmprestimo.ATRASADOS, "  Dom 50%_ ", 0);
+
+        ArgumentCaptor<Collection<StatusEmprestimo>> status = ArgumentCaptor.forClass(Collection.class);
+        ArgumentCaptor<LocalDate> limite = ArgumentCaptor.forClass(LocalDate.class);
+        ArgumentCaptor<String> padrao = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(emprestimoRepository).pesquisar(status.capture(), limite.capture(), padrao.capture(), pageable.capture());
+
+        assertThat(status.getValue()).containsExactly(StatusEmprestimo.ATIVO);
+        assertThat(limite.getValue()).isEqualTo(HOJE);
+        assertThat(padrao.getValue()).isEqualTo("%dom 50!%!_%"); // % e _ digitados viram texto comum
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(EmprestimoService.TAMANHO_PAGINA);
+        assertThat(resultado.getContent()).hasSize(1);
+        assertThat(resultado.getContent().get(0).isAtrasado()).isTrue();
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void pesquisaDeTodosIncluiAtivosEDevolvidosESemLimiteDeData() {
+        when(emprestimoRepository.pesquisar(any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        service.pesquisar(FiltroEmprestimo.TODOS, null, -3);
+
+        ArgumentCaptor<Collection<StatusEmprestimo>> status = ArgumentCaptor.forClass(Collection.class);
+        ArgumentCaptor<LocalDate> limite = ArgumentCaptor.forClass(LocalDate.class);
+        ArgumentCaptor<String> padrao = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(emprestimoRepository).pesquisar(status.capture(), limite.capture(), padrao.capture(), pageable.capture());
+
+        assertThat(status.getValue()).containsExactlyInAnyOrder(StatusEmprestimo.ATIVO, StatusEmprestimo.DEVOLVIDO);
+        assertThat(limite.getValue()).isAfter(HOJE.plusYears(1000));
+        assertThat(padrao.getValue()).isEqualTo("%%");
+        assertThat(pageable.getValue().getPageNumber()).isZero(); // página negativa vira a primeira
     }
 }

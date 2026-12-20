@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Minhas reservas')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('minhasreservas')}"></nav>
+
+<main class="container pb-4">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h3 mb-3">Minhas reservas</h1>
+
+    <div class="card">
+        <div class="table-responsive" th:if="${!reservas.isEmpty()}">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Livro</th>
+                    <th>Reservado em</th>
+                    <th>Situação</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${reservas}">
+                    <td th:text="${r.livroTitulo}">Livro</td>
+                    <td th:text="${@fmt.data(r.dataReserva)}">01/01/2026</td>
+                    <td>
+                        <span th:if="${r.naFila}" class="badge text-bg-primary"
+                              th:text="'Na fila: ' + ${r.posicao} + 'º'">Na fila</span>
+                        <span th:if="${r.pronta}" class="badge text-bg-success">Pronta para retirada</span>
+                        <span th:if="${r.pronta}" class="small text-muted"
+                              th:text="'até ' + ${@fmt.data(r.dataLimiteRetirada)}">até 01/01/2026</span>
+                        <span th:unless="${r.aberta}" class="badge text-bg-secondary"
+                              th:text="${r.statusDescricao}">Encerrada</span>
+                    </td>
+                    <td class="text-end">
+                        <form th:if="${r.aberta}" th:action="@{/minhas-reservas/{id}/cancelar(id=${r.id})}"
+                              method="post" class="d-inline"
+                              onsubmit="return confirm('Cancelar esta reserva?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-x-circle"></i> Cancelar
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body text-center text-muted py-4" th:if="${reservas.isEmpty()}">
+            Você não tem reservas. Se um livro estiver sem exemplar livre, use o botão
+            <strong>Reservar</strong> no <a th:href="@{/livros}">catálogo</a>.
+        </div>
+    </div>
+
+    <p class="text-muted small mt-3">
+        Quando um exemplar ficar livre, ele é separado para a primeira pessoa da fila.
+        A reserva fica "pronta para retirada" por alguns dias; depois disso, ela expira e a vez passa para a próxima.
+        A retirada é feita no balcão.
+    </p>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

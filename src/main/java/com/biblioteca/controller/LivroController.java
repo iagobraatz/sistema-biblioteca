@@ -3,8 +3,15 @@ package com.biblioteca.controller;
 import com.biblioteca.dto.LivroForm;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Livro;
+import com.biblioteca.security.UsuarioLogado;
 import com.biblioteca.service.LivroService;
+import com.biblioteca.service.ReservaService;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -21,15 +28,31 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class LivroController {
 
     private final LivroService livroService;
+    private final ReservaService reservaService;
 
-    public LivroController(LivroService livroService) {
+    public LivroController(LivroService livroService, ReservaService reservaService) {
         this.livroService = livroService;
+        this.reservaService = reservaService;
     }
 
     @GetMapping
-    public String listar(@RequestParam(name = "busca", required = false) String busca, Model model) {
-        model.addAttribute("livros", livroService.listar(busca));
+    public String listar(@RequestParam(name = "busca", required = false) String busca,
+                         @AuthenticationPrincipal UsuarioLogado usuario,
+                         Model model) {
+        List<Livro> livros = livroService.listar(busca);
+        model.addAttribute("livros", livros);
         model.addAttribute("busca", busca);
+
+        if (usuario != null && !usuario.isAdmin()) {
+            // o leitor vê, em cada livro, se pode reservar (sem exemplar livre) ou se já reservou
+            Map<Long, Long> separados = reservaService.exemplaresReservadosPorLivro();
+            Set<Long> semExemplarLivre = livros.stream()
+                    .filter(l -> l.getExemplaresDisponiveis() - separados.getOrDefault(l.getId(), 0L) <= 0)
+                    .map(Livro::getId)
+                    .collect(Collectors.toSet());
+            model.addAttribute("semExemplarLivre", semExemplarLivre);
+            model.addAttribute("minhasReservas", reservaService.reservasAbertasDoLeitorPorLivro(usuario.getLeitorId()));
+        }
         return "livros/lista";
     }
 

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Reservas')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('reservas')}"></nav>
+
+<main class="container pb-4">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h3 mb-3">Reservas</h1>
+
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item">
+            <a class="nav-link" th:classappend="${!todas} ? 'active'" th:href="@{/reservas}">Abertas</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" th:classappend="${todas} ? 'active'" th:href="@{/reservas(filtro='todas')}">Todas (últimas 200)</a>
+        </li>
+    </ul>
+
+    <div class="card">
+        <div class="table-responsive" th:if="${!reservas.isEmpty()}">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Livro</th>
+                    <th>Leitor</th>
+                    <th>Reservado em</th>
+                    <th>Situação</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${reservas}">
+                    <td th:text="${r.livroTitulo}">Livro</td>
+                    <td th:text="${r.leitorNome}">Leitor</td>
+                    <td th:text="${@fmt.data(r.dataReserva)}">01/01/2026</td>
+                    <td>
+                        <span th:if="${r.naFila}" class="badge text-bg-primary"
+                              th:text="'Na fila: ' + ${r.posicao} + 'º'">Na fila</span>
+                        <span th:if="${r.pronta}" class="badge text-bg-success">Pronta para retirada</span>
+                        <span th:if="${r.pronta}" class="small text-muted"
+                              th:text="'até ' + ${@fmt.data(r.dataLimiteRetirada)}">até 01/01/2026</span>
+                        <span th:unless="${r.aberta}" class="badge text-bg-secondary"
+                              th:text="${r.statusDescricao}">Encerrada</span>
+                    </td>
+                    <td class="text-end">
+                        <form th:if="${r.aberta}" th:action="@{/reservas/{id}/cancelar(id=${r.id})}"
+                              method="post" class="d-inline"
+                              onsubmit="return confirm('Cancelar esta reserva?');">
+                            <input type="hidden" name="filtro" th:value="${todas} ? 'todas' : ''">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-x-circle"></i> Cancelar
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body text-center text-muted py-4" th:if="${reservas.isEmpty()}">
+            Nenhuma reserva neste filtro.
+        </div>
+    </div>
+
+    <p class="text-muted small mt-3">
+        Para entregar o livro a quem reservou, use <a th:href="@{/emprestimos/novo}">Novo empréstimo</a>
+        com o leitor da reserva "pronta para retirada": o exemplar separado só pode ser retirado por ele.
+    </p>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

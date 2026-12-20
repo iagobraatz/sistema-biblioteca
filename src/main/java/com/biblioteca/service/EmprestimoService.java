@@ -1,5 +1,6 @@
 package com.biblioteca.service;
 
+import com.biblioteca.config.RegrasEmprestimo;
 import com.biblioteca.dto.EmprestimoResumo;
 import com.biblioteca.dto.FiltroEmprestimo;
 import com.biblioteca.exception.RecursoNaoEncontradoException;
@@ -7,17 +8,24 @@ import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
 import com.biblioteca.model.Leitor;
 import com.biblioteca.model.Livro;
+import com.biblioteca.model.Reserva;
 import com.biblioteca.model.StatusEmprestimo;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LeitorRepository;
 import com.biblioteca.repository.LivroRepository;
+import com.biblioteca.util.Busca;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,31 +33,31 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EmprestimoService {
 
+    /** Itens por página na tela de empréstimos. */
+    public static final int TAMANHO_PAGINA = 10;
+
+    /** Data bem distante: usada quando o filtro não limita por data de devolução. */
+    private static final LocalDate SEM_LIMITE = LocalDate.of(9999, 12, 31);
+
     private final EmprestimoRepository emprestimoRepository;
     private final LivroRepository livroRepository;
     private final LeitorRepository leitorRepository;
+    private final ReservaService reservaService;
     private final Clock clock;
-    private final int prazoDias;
-    private final int maxAtivosPorLeitor;
-    private final int maxRenovacoes;
-    private final BigDecimal multaPorDia;
+    private final RegrasEmprestimo regras;
 
     public EmprestimoService(EmprestimoRepository emprestimoRepository,
                              LivroRepository livroRepository,
                              LeitorRepository leitorRepository,
+                             ReservaService reservaService,
                              Clock clock,
-                             @Value("${biblioteca.emprestimo.prazo-dias:14}") int prazoDias,
-                             @Value("${biblioteca.emprestimo.max-ativos-por-leitor:3}") int maxAtivosPorLeitor,
-                             @Value("${biblioteca.emprestimo.max-renovacoes:1}") int maxRenovacoes,
-                             @Value("${biblioteca.emprestimo.multa-por-dia:1.00}") BigDecimal multaPorDia) {
+                             RegrasEmprestimo regras) {
         this.emprestimoRepository = emprestimoRepository;
         this.livroRepository = livroRepository;
         this.leitorRepository = leitorRepository;
+        this.reservaService = reservaService;
         this.clock = clock;
-        this.prazoDias = prazoDias;
-        this.maxAtivosPorLeitor = maxAtivosPorLeitor;
-        this.maxRenovacoes = maxRenovacoes;
-        this.multaPorDia = multaPorDia;
+        this.regras = regras;
     }
 
     @Transactional
@@ -64,8 +72,18 @@ public class EmprestimoService {
         Leitor leitor = leitorRepository.buscarParaAtualizar(leitorId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Leitor não encontrado (id " + leitorId + ")."));
 
+        // atualiza a fila de reservas (expira o que venceu, separa exemplares para quem está na fila)
+        reservaService.reconciliarFila(livro, hoje);
+        Optional<Reserva> reservaDoLeitor = reservaService.reservaProntaDoLeitor(livroId, leitorId);
+
         if (!livro.temExemplarDisponivel()) {
             throw new RegraNegocioException("Não há exemplares disponíveis de \"" + livro.getTitulo() + "\".");
+        }
+        // exemplares separados para quem reservou só podem ser retirados por quem reservou
+        if (reservaDoLeitor.isEmpty()
+                && livro.getExemplaresDisponiveis() - reservaService.exemplaresReservados(livroId) <= 0) {
+            throw new RegraNegocioException("Os exemplares disponíveis de \"" + livro.getTitulo()
+                    + "\" estão reservados para outros leitores.");
         }
         if (emprestimoRepository.existsByLeitorIdAndLivroIdAndStatus(leitorId, livroId, StatusEmprestimo.ATIVO)) {
             throw new RegraNegocioException("Este leitor já está com um exemplar deste livro.");
@@ -74,28 +92,33 @@ public class EmprestimoService {
                 leitorId, StatusEmprestimo.ATIVO, hoje)) {
             throw new RegraNegocioException("O leitor tem empréstimo em atraso e não pode retirar novos livros.");
         }
-        if (emprestimoRepository.countByLeitorIdAndStatus(leitorId, StatusEmprestimo.ATIVO) >= maxAtivosPorLeitor) {
-            throw new RegraNegocioException("O leitor atingiu o limite de " + maxAtivosPorLeitor
+        if (emprestimoRepository.countByLeitorIdAndStatus(leitorId, StatusEmprestimo.ATIVO)
+                >= regras.getMaxAtivosPorLeitor()) {
+            throw new RegraNegocioException("O leitor atingiu o limite de " + regras.getMaxAtivosPorLeitor()
                     + " empréstimos ativos.");
         }
 
         livro.emprestarExemplar();
-        Emprestimo emprestimo = new Emprestimo(livro, leitor, hoje, hoje.plusDays(prazoDias));
+        reservaDoLeitor.ifPresent(Reserva::atender);
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, hoje, hoje.plusDays(regras.getPrazoDias()));
         return emprestimoRepository.save(emprestimo);
     }
 
     @Transactional
     public Emprestimo devolver(Long id) {
         Emprestimo emprestimo = carregarTravandoOLivro(id);
-        emprestimo.devolver(LocalDate.now(clock), multaPorDia); // valida se ainda está ativo
+        LocalDate hoje = LocalDate.now(clock);
+        emprestimo.devolver(hoje, regras.getMultaPorDia()); // valida se ainda está ativo
         emprestimo.getLivro().devolverExemplar();
+        // o exemplar devolvido pode ser separado para a primeira reserva da fila
+        reservaService.reconciliarFila(emprestimo.getLivro(), hoje);
         return emprestimo;
     }
 
     @Transactional
     public Emprestimo renovar(Long id) {
         Emprestimo emprestimo = carregarTravandoOLivro(id);
-        emprestimo.renovar(LocalDate.now(clock), prazoDias, maxRenovacoes);
+        emprestimo.renovar(LocalDate.now(clock), regras.getPrazoDias(), regras.getMaxRenovacoes());
         return emprestimo;
     }
 
@@ -107,7 +130,7 @@ public class EmprestimoService {
             // não revela que o empréstimo existe e pertence a outra pessoa
             throw new RecursoNaoEncontradoException("Empréstimo não encontrado (id " + id + ").");
         }
-        emprestimo.renovar(LocalDate.now(clock), prazoDias, maxRenovacoes);
+        emprestimo.renovar(LocalDate.now(clock), regras.getPrazoDias(), regras.getMaxRenovacoes());
         return emprestimo;
     }
 
@@ -151,6 +174,38 @@ public class EmprestimoService {
         return emprestimos.stream().map(e -> paraResumo(e, hoje)).toList();
     }
 
+    /** Tela de empréstimos: filtro por situação + busca por livro/leitor + paginação. */
+    @Transactional(readOnly = true)
+    public Page<EmprestimoResumo> pesquisar(FiltroEmprestimo filtro, String busca, int pagina) {
+        LocalDate hoje = LocalDate.now(clock);
+
+        Collection<StatusEmprestimo> status;
+        LocalDate limite = SEM_LIMITE;
+        Sort ordem;
+        switch (filtro) {
+            case ATIVOS:
+                status = List.of(StatusEmprestimo.ATIVO);
+                ordem = Sort.by(Sort.Direction.ASC, "dataPrevistaDevolucao", "id");
+                break;
+            case ATRASADOS:
+                status = List.of(StatusEmprestimo.ATIVO);
+                limite = hoje; // ativos com devolução prevista antes de hoje
+                ordem = Sort.by(Sort.Direction.ASC, "dataPrevistaDevolucao", "id");
+                break;
+            case DEVOLVIDOS:
+                status = List.of(StatusEmprestimo.DEVOLVIDO);
+                ordem = Sort.by(Sort.Direction.DESC, "dataDevolucao", "id");
+                break;
+            default:
+                status = List.of(StatusEmprestimo.ATIVO, StatusEmprestimo.DEVOLVIDO);
+                ordem = Sort.by(Sort.Direction.DESC, "dataEmprestimo", "id");
+                break;
+        }
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), TAMANHO_PAGINA, ordem);
+        return emprestimoRepository.pesquisar(status, limite, Busca.padraoLike(busca), pageable)
+                .map(e -> paraResumo(e, hoje));
+    }
+
     @Transactional(readOnly = true)
     public List<EmprestimoResumo> ultimos() {
         LocalDate hoje = LocalDate.now(clock);
@@ -159,15 +214,15 @@ public class EmprestimoService {
     }
 
     public int getPrazoDias() {
-        return prazoDias;
+        return regras.getPrazoDias();
     }
 
     public int getMaxAtivosPorLeitor() {
-        return maxAtivosPorLeitor;
+        return regras.getMaxAtivosPorLeitor();
     }
 
     public BigDecimal getMultaPorDia() {
-        return multaPorDia;
+        return regras.getMultaPorDia();
     }
 
     /**
@@ -191,6 +246,6 @@ public class EmprestimoService {
     }
 
     private EmprestimoResumo paraResumo(Emprestimo emprestimo, LocalDate hoje) {
-        return EmprestimoResumo.de(emprestimo, hoje, multaPorDia, maxRenovacoes);
+        return EmprestimoResumo.de(emprestimo, hoje, regras.getMultaPorDia(), regras.getMaxRenovacoes());
     }
 }

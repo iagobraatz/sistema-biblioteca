@@ -15,17 +15,54 @@
     <ul class="nav nav-pills mb-3">
         <li class="nav-item" th:each="f : ${filtros}">
             <a class="nav-link" th:classappend="${f == filtroAtual} ? 'active'"
-               th:href="@{/emprestimos(filtro=${f.parametro})}" th:text="${f.descricao}">Todos</a>
+               th:href="@{/emprestimos(filtro=${f.parametro}, busca=${busca})}" th:text="${f.descricao}">Todos</a>
         </li>
     </ul>
+
+    <form th:action="@{/emprestimos}" method="get" class="row g-2 mb-3">
+        <input type="hidden" name="filtro" th:value="${filtroAtual.parametro}">
+        <div class="col">
+            <input type="search" name="busca" class="form-control" th:value="${busca}"
+                   aria-label="Buscar empréstimos" placeholder="Buscar por livro, nome ou e-mail do leitor">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Buscar</button>
+            <a th:if="${!busca.isEmpty()}" class="btn btn-link"
+               th:href="@{/emprestimos(filtro=${filtroAtual.parametro})}">Limpar</a>
+        </div>
+    </form>
 
     <div class="card">
         <div class="table-responsive" th:if="${!emprestimos.isEmpty()}">
             <table th:replace="~{fragments/tabela-emprestimos :: tabela(${emprestimos}, ${filtroAtual.parametro}, true)}"></table>
         </div>
         <div class="card-body text-center text-muted py-4" th:if="${emprestimos.isEmpty()}">
-            Nenhum empréstimo neste filtro.
+            Nenhum empréstimo encontrado.
         </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2" th:if="${pagina.totalElements gt 0}">
+        <span class="text-muted small">
+            <span th:text="${pagina.totalElements}">0</span> empréstimo(s) · página
+            <span th:text="${pagina.number + 1}">1</span> de <span th:text="${pagina.totalPages}">1</span>
+        </span>
+        <nav aria-label="Páginas" th:if="${pagina.totalPages gt 1}">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item" th:classappend="${pagina.first} ? 'disabled'">
+                    <a class="page-link"
+                       th:href="@{/emprestimos(filtro=${filtroAtual.parametro}, busca=${busca}, pagina=${pagina.number - 1})}">Anterior</a>
+                </li>
+                <li class="page-item" th:each="n : ${paginas}" th:classappend="${n == pagina.number} ? 'active'">
+                    <a class="page-link"
+                       th:href="@{/emprestimos(filtro=${filtroAtual.parametro}, busca=${busca}, pagina=${n})}"
+                       th:text="${n + 1}">1</a>
+                </li>
+                <li class="page-item" th:classappend="${pagina.last} ? 'disabled'">
+                    <a class="page-link"
+                       th:href="@{/emprestimos(filtro=${filtroAtual.parametro}, busca=${busca}, pagina=${pagina.number + 1})}">Próxima</a>
+                </li>
+            </ul>
+        </nav>
     </div>
 </main>
 

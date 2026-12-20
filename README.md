@@ -17,6 +17,8 @@ Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Securit
 | Painel geral (atrasos, totais) | ✅ | ❌ |
 | Ver os **próprios** empréstimos, prazos, atraso e multa estimada | ❌ | ✅ |
 | Renovar os próprios empréstimos | ❌ | ✅ |
+| Reservar livros sem exemplar livre e cancelar as **próprias** reservas | ❌ | ✅ |
+| Acompanhar e cancelar as reservas de qualquer leitor | ✅ | ❌ |
 | Alterar a própria senha | ✅ | ✅ |
 
 - O **administrador inicial** é criado na primeira execução, com a senha definida em `local.properties` (veja abaixo).
@@ -28,9 +30,10 @@ Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Securit
 
 - **Livros:** cadastro, edição, exclusão e busca por título, autor, ISBN ou categoria; controle de exemplares totais e disponíveis.
 - **Leitores:** cadastro, edição, exclusão e busca por nome ou e-mail.
-- **Empréstimos:** novo empréstimo, renovação, devolução e filtros (todos, ativos, atrasados, devolvidos).
+- **Empréstimos:** novo empréstimo, renovação, devolução, filtros (todos, ativos, atrasados, devolvidos), **busca** por livro, nome ou e-mail do leitor e **paginação**.
+- **Reservas:** fila por livro quando não há exemplar livre; o exemplar devolvido fica separado para o primeiro da fila por alguns dias.
 - **Painel do administrador:** totais do acervo, empréstimos ativos, atrasados e últimos movimentos.
-- **Área do leitor:** "Meus empréstimos" com data de devolução, dias restantes, atraso, multa estimada e renovação.
+- **Área do leitor:** "Meus empréstimos" (data de devolução, dias restantes, atraso, multa estimada e renovação) e "Minhas reservas" (posição na fila, prazo para retirar e cancelamento).
 - **Login:** autenticação por e-mail e senha, cadastro de leitor, troca de senha e acesso liberado pelo administrador.
 
 ## Regras de negócio
@@ -54,7 +57,20 @@ Também vale:
 - Concorrência: o empréstimo trava as linhas do livro e do leitor no banco (`PESSIMISTIC_WRITE`), evitando que dois empréstimos simultâneos levem o mesmo último exemplar ou furem o limite por leitor. O livro funciona como "fechadura" de registrar, devolver e renovar (é travado antes de o empréstimo ser lido, então quem chega depois já enxerga o estado atualizado). Mudanças simultâneas no cadastro usam controle otimista (`@Version`), e um índice único parcial impede dois empréstimos ativos do mesmo livro para o mesmo leitor. Conflitos aparecem como uma mensagem amigável, não como erro 500.
 - A busca trata `%` e `_` digitados pelo usuário como texto comum.
 
-Os valores padrão ficam em `src/main/resources/application.properties` (`biblioteca.emprestimo.*`).
+Os valores padrão ficam em `src/main/resources/application.properties` e são lidos por classes tipadas (`@ConfigurationProperties` com validação): `biblioteca.emprestimo.*` (`RegrasEmprestimo`) e `biblioteca.reserva.*` (`RegrasReserva`). Um valor sem sentido (por exemplo, prazo 0) impede a aplicação de subir, com uma mensagem clara.
+
+### Reservas
+
+| Regra | Valor padrão |
+|---|---|
+| Prazo para retirar o livro depois que o exemplar é separado | 3 dias |
+| Reservas abertas por leitor | 3 |
+
+- Só se reserva livro **sem exemplar livre**; havendo exemplar, o empréstimo é feito no balcão. Um exemplar que está na estante, mas já foi separado para a fila, não conta como livre.
+- Cada livro tem uma fila (ordem de chegada). Quando sobra exemplar (devolução, reserva cancelada ou expirada, mais exemplares cadastrados), a primeira reserva da fila vira **"pronta para retirada"** e o exemplar fica separado para esse leitor.
+- Enquanto o exemplar está separado, **só quem reservou** consegue retirá-lo no balcão; a reserva vira "atendida" quando o empréstimo é feito.
+- Passado o prazo sem retirada, a reserva **expira** e a vez passa para a próxima da fila. Uma rotina agendada (de hora em hora) mantém as filas em dia mesmo quando ninguém mexe no livro.
+- O leitor não reserva livro que já está lendo, nem tendo empréstimo em atraso, nem a mesma obra duas vezes. Excluir um livro ou leitor remove as reservas dele.
 
 Regras de acesso:
 
@@ -116,7 +132,7 @@ O administrador só é criado se ainda **não existir nenhum** (a senha do arqui
 
 **Testando o perfil de leitor:** entre como admin, abra *Leitores*, clique em **Acesso** em um leitor dos dados de exemplo e defina uma senha. Saia e entre com o e-mail dele. Ou crie uma conta nova em `/cadastro`.
 
-Na primeira execução o Flyway cria as tabelas (`V1`), insere dados de exemplo (`V2`: 10 livros, 5 leitores e alguns empréstimos, inclusive atrasados), cria a tabela de usuários (`V3`) e adiciona o controle de concorrência e as restrições extras (`V4`). Se não quiser os dados de exemplo, apague `V2__dados_de_exemplo.sql` **antes** da primeira execução.
+Na primeira execução o Flyway cria as tabelas (`V1`), insere dados de exemplo (`V2`: 10 livros, 5 leitores e alguns empréstimos, inclusive atrasados), cria a tabela de usuários (`V3`), adiciona o controle de concorrência e as restrições extras (`V4`) e cria a tabela de reservas (`V5`). Se não quiser os dados de exemplo, apague `V2__dados_de_exemplo.sql` **antes** da primeira execução.
 
 ### Testes
 
@@ -153,8 +169,8 @@ src/main/resources
 
 ## Ideias para evoluir
 
-- Paginação nas listagens.
-- Reserva de livros sem exemplar disponível.
-- Testes de integração com Testcontainers e testes de segurança (`spring-security-test`).
+- Paginação também nas listas de livros e leitores.
+- Avisar o leitor por e-mail quando a reserva ficar pronta para retirada.
+- Testes de integração com Testcontainers.
 - Cadastro de outros administradores pela interface e recuperação de senha por e-mail.
-- Docker Compose para subir o PostgreSQL.
+- Histórico de multas e pagamento.

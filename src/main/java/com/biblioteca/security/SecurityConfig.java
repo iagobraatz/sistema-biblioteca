@@ -16,8 +16,8 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
  * <ul>
  *   <li>público: login, cadastro de leitor, arquivos estáticos e páginas de erro;</li>
  *   <li>ADMIN e USUARIO: consultar o catálogo (GET /livros);</li>
- *   <li>USUARIO: seus próprios empréstimos (/meus-emprestimos);</li>
- *   <li>ADMIN: todo o restante (livros, leitores e empréstimos).</li>
+ *   <li>USUARIO: seus próprios empréstimos e reservas (/meus-emprestimos, /minhas-reservas);</li>
+ *   <li>ADMIN: todo o restante (livros, leitores, empréstimos e reservas).</li>
  * </ul>
  * A primeira regra que combina vence, por isso a ordem importa.
  */
@@ -36,8 +36,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/login", "/cadastro", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/livros").hasAnyRole("ADMIN", "USUARIO")
-                        .requestMatchers("/meus-emprestimos/**").hasRole("USUARIO")
-                        .requestMatchers("/livros/**", "/leitores/**", "/emprestimos/**").hasRole("ADMIN")
+                        .requestMatchers("/meus-emprestimos/**", "/minhas-reservas/**").hasRole("USUARIO")
+                        .requestMatchers("/livros/**", "/leitores/**", "/emprestimos/**", "/reservas/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")

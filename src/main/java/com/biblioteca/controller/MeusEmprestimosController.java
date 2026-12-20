@@ -5,6 +5,7 @@ import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
 import com.biblioteca.security.UsuarioLogado;
 import com.biblioteca.service.EmprestimoService;
+import com.biblioteca.service.ReservaService;
 import com.biblioteca.util.Formatador;
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,10 +24,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class MeusEmprestimosController {
 
     private final EmprestimoService emprestimoService;
+    private final ReservaService reservaService;
     private final Formatador formatador;
 
-    public MeusEmprestimosController(EmprestimoService emprestimoService, Formatador formatador) {
+    public MeusEmprestimosController(EmprestimoService emprestimoService, ReservaService reservaService,
+                                     Formatador formatador) {
         this.emprestimoService = emprestimoService;
+        this.reservaService = reservaService;
         this.formatador = formatador;
     }
 
@@ -45,6 +49,7 @@ public class MeusEmprestimosController {
         model.addAttribute("ativos", ativos);
         model.addAttribute("atrasados", atrasados);
         model.addAttribute("multaEstimada", multaEstimada);
+        model.addAttribute("reservasProntas", reservaService.contarProntasDoLeitor(usuario.getLeitorId()));
         return "meus-emprestimos/lista";
     }
 

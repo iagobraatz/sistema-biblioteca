@@ -3,8 +3,11 @@ package com.biblioteca.repository;
 import com.biblioteca.model.Emprestimo;
 import com.biblioteca.model.StatusEmprestimo;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -36,6 +39,33 @@ public interface EmprestimoRepository extends JpaRepository<Emprestimo, Long> {
 
     @EntityGraph(attributePaths = {"livro", "leitor"})
     List<Emprestimo> findByLeitorIdOrderByDataEmprestimoDescIdDesc(Long leitorId);
+
+    /**
+     * Pesquisa paginada de empréstimos por situação e por texto (título do livro, nome ou e-mail do leitor).
+     * Para "atrasados", passe só ATIVO em {@code status} e a data de hoje em {@code limite}; para os demais
+     * filtros, passe uma data bem distante em {@code limite}. O padrão vem de Busca.padraoLike.
+     */
+    @EntityGraph(attributePaths = {"livro", "leitor"})
+    @Query(value = """
+            select e from Emprestimo e join e.livro l join e.leitor p
+            where e.status in :status
+              and e.dataPrevistaDevolucao < :limite
+              and (lower(l.titulo) like :padrao escape '!'
+                   or lower(p.nome) like :padrao escape '!'
+                   or lower(p.email) like :padrao escape '!')
+            """,
+            countQuery = """
+            select count(e) from Emprestimo e join e.livro l join e.leitor p
+            where e.status in :status
+              and e.dataPrevistaDevolucao < :limite
+              and (lower(l.titulo) like :padrao escape '!'
+                   or lower(p.nome) like :padrao escape '!'
+                   or lower(p.email) like :padrao escape '!')
+            """)
+    Page<Emprestimo> pesquisar(@Param("status") Collection<StatusEmprestimo> status,
+                               @Param("limite") LocalDate limite,
+                               @Param("padrao") String padrao,
+                               Pageable pageable);
 
     /** Só o id do livro (consulta escalar): não carrega o empréstimo, então não "congela" um estado antigo dele. */
     @Query("select e.livro.id from Emprestimo e where e.id = :id")

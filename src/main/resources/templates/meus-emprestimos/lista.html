@@ -7,6 +7,12 @@
 <main class="container pb-4">
     <div th:replace="~{fragments/layout :: mensagens}"></div>
 
+    <div class="alert alert-info" th:if="${reservasProntas gt 0}">
+        <i class="bi bi-bookmark-check"></i>
+        Você tem <strong th:text="${reservasProntas}">1</strong> reserva(s) pronta(s) para retirada no balcão.
+        <a th:href="@{/minhas-reservas}">Ver minhas reservas</a>
+    </div>
+
     <h1 class="h3 mb-3">Meus empréstimos</h1>
 
     <div class="row g-3 mb-4">

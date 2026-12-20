@@ -1,5 +1,6 @@
 package com.biblioteca.controller;
 
+import com.biblioteca.dto.EmprestimoResumo;
 import com.biblioteca.dto.FiltroEmprestimo;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
@@ -8,6 +9,9 @@ import com.biblioteca.service.LeitorService;
 import com.biblioteca.service.LivroService;
 import com.biblioteca.util.Formatador;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.IntStream;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,9 +39,23 @@ public class EmprestimoController {
     }
 
     @GetMapping
-    public String listar(@RequestParam(name = "filtro", required = false) String filtro, Model model) {
+    public String listar(@RequestParam(name = "filtro", required = false) String filtro,
+                         @RequestParam(name = "busca", required = false) String busca,
+                         @RequestParam(name = "pagina", defaultValue = "0") int pagina,
+                         Model model) {
         FiltroEmprestimo filtroAtual = FiltroEmprestimo.de(filtro);
-        model.addAttribute("emprestimos", emprestimoService.listar(filtroAtual));
+        Page<EmprestimoResumo> resultado = emprestimoService.pesquisar(filtroAtual, busca, pagina);
+
+        // janela de páginas ao redor da atual (evita uma lista enorme de números)
+        int atual = resultado.getNumber();
+        int ultima = Math.max(0, resultado.getTotalPages() - 1);
+        List<Integer> paginas = IntStream.rangeClosed(Math.max(0, atual - 2), Math.min(ultima, atual + 2))
+                .boxed().toList();
+
+        model.addAttribute("pagina", resultado);
+        model.addAttribute("emprestimos", resultado.getContent());
+        model.addAttribute("paginas", paginas);
+        model.addAttribute("busca", busca == null ? "" : busca.trim());
         model.addAttribute("filtroAtual", filtroAtual);
         model.addAttribute("filtros", FiltroEmprestimo.values());
         return "emprestimos/lista";

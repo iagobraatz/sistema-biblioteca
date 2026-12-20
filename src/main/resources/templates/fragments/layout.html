@@ -35,6 +35,9 @@
                     <li class="nav-item">
                         <a class="nav-link" th:classappend="${ativo == 'emprestimos'} ? 'active'" th:href="@{/emprestimos}">Empréstimos</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'reservas'} ? 'active'" th:href="@{/reservas}">Reservas</a>
+                    </li>
                 </th:block>
                 <th:block th:unless="${usuarioLogado.admin}">
                     <li class="nav-item">
@@ -42,6 +45,9 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" th:classappend="${ativo == 'meus'} ? 'active'" th:href="@{/meus-emprestimos}">Meus empréstimos</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${ativo == 'minhasreservas'} ? 'active'" th:href="@{/minhas-reservas}">Minhas reservas</a>
                     </li>
                 </th:block>
             </ul>
