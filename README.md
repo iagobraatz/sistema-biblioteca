@@ -174,3 +174,9 @@ src/main/resources
 - Testes de integração com Testcontainers.
 - Cadastro de outros administradores pela interface e recuperação de senha por e-mail.
 - Histórico de multas e pagamento.
+
+## Licença
+
+Distribuído sob a licença MIT. Veja o arquivo [LICENSE](LICENSE).
+
+Feito por [Iago Kainan Bubolz Braatz](https://github.com/iagobraatz).
