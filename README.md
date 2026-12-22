@@ -69,6 +69,8 @@ Os valores padrão ficam em `src/main/resources/application.properties` e são l
 - Só se reserva livro **sem exemplar livre**; havendo exemplar, o empréstimo é feito no balcão. Um exemplar que está na estante, mas já foi separado para a fila, não conta como livre.
 - Cada livro tem uma fila (ordem de chegada). Quando sobra exemplar (devolução, reserva cancelada ou expirada, mais exemplares cadastrados), a primeira reserva da fila vira **"pronta para retirada"** e o exemplar fica separado para esse leitor.
 - Enquanto o exemplar está separado, **só quem reservou** consegue retirá-lo no balcão; a reserva vira "atendida" quando o empréstimo é feito.
+- Livro com **gente na fila** de reservas não pode ser renovado: o exemplar tem de voltar na data prevista.
+- Mudar o total de exemplares de um livro também move a fila: exemplares novos vão para quem está esperando, e não dá para reduzir o total abaixo de emprestados + separados para reservas.
 - Passado o prazo sem retirada, a reserva **expira** e a vez passa para a próxima da fila. Uma rotina agendada (de hora em hora) mantém as filas em dia mesmo quando ninguém mexe no livro.
 - O leitor não reserva livro que já está lendo, nem tendo empréstimo em atraso, nem a mesma obra duas vezes. Excluir um livro ou leitor remove as reservas dele.
 
@@ -152,12 +154,12 @@ A cada `push` e a cada *pull request*, o GitHub Actions (`.github/workflows/ci.y
 
 ```
 src/main/java/com/biblioteca
-├── config/        # beans de configuração (Clock)
+├── config/        # regras tipadas (@ConfigurationProperties) e beans (Clock)
 ├── controller/    # camada web (Spring MVC + Thymeleaf)
 ├── security/      # Spring Security: regras de acesso, usuário logado, admin inicial, desconexão de contas desativadas
 ├── dto/           # formulários e objetos de visualização
 ├── exception/     # exceções de negócio e tratamento global
-├── model/         # entidades JPA (Livro, Leitor, Emprestimo)
+├── model/         # entidades JPA (Livro, Leitor, Emprestimo, Reserva, Usuario)
 ├── repository/    # Spring Data JPA
 ├── service/       # regras de negócio e transações
 └── util/          # formatação de datas e moeda para os templates

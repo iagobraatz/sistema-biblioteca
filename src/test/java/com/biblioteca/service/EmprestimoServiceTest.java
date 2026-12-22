@@ -340,4 +340,33 @@ class EmprestimoServiceTest {
         assertThat(padrao.getValue()).isEqualTo("%%");
         assertThat(pageable.getValue().getPageNumber()).isZero(); // página negativa vira a primeira
     }
+
+    // ---------------------------------------------------------------- renovação x fila de reservas
+
+    @Test
+    void naoRenovaLivroQueTemGenteNaFilaDeReservas() {
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
+        when(reservaService.temReservasNaFila(any())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.renovar(5L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("fila de reservas");
+        assertThat(emprestimo.getRenovacoes()).isZero();
+    }
+
+    @Test
+    void leitorTambemNaoRenovaLivroComFilaDeReservas() {
+        ReflectionTestUtils.setField(leitor, "id", 10L);
+        Emprestimo emprestimo = new Emprestimo(livro, leitor, HOJE.minusDays(10), HOJE.plusDays(4));
+        when(emprestimoRepository.findById(5L)).thenReturn(Optional.of(emprestimo));
+        emprestimo5TemOLivro();
+        when(reservaService.temReservasNaFila(any())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.renovarDoLeitor(5L, 10L))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("fila de reservas");
+        assertThat(emprestimo.getRenovacoes()).isZero();
+    }
 }

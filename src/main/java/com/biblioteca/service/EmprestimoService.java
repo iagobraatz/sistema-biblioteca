@@ -118,6 +118,7 @@ public class EmprestimoService {
     @Transactional
     public Emprestimo renovar(Long id) {
         Emprestimo emprestimo = carregarTravandoOLivro(id);
+        exigirSemFilaDeReservas(emprestimo);
         emprestimo.renovar(LocalDate.now(clock), regras.getPrazoDias(), regras.getMaxRenovacoes());
         return emprestimo;
     }
@@ -130,6 +131,7 @@ public class EmprestimoService {
             // não revela que o empréstimo existe e pertence a outra pessoa
             throw new RecursoNaoEncontradoException("Empréstimo não encontrado (id " + id + ").");
         }
+        exigirSemFilaDeReservas(emprestimo);
         emprestimo.renovar(LocalDate.now(clock), regras.getPrazoDias(), regras.getMaxRenovacoes());
         return emprestimo;
     }
@@ -238,6 +240,14 @@ public class EmprestimoService {
         livroRepository.buscarParaAtualizar(livroId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Livro do empréstimo não encontrado."));
         return buscarEntidade(emprestimoId);
+    }
+
+    /** Livro com gente esperando na fila não é renovado: o exemplar tem de voltar na data prevista. */
+    private void exigirSemFilaDeReservas(Emprestimo emprestimo) {
+        if (emprestimo.estaAtivo() && reservaService.temReservasNaFila(emprestimo.getLivro().getId())) {
+            throw new RegraNegocioException("Há leitores na fila de reservas deste livro, então ele não pode "
+                    + "ser renovado. Devolva-o até a data prevista.");
+        }
     }
 
     private Emprestimo buscarEntidade(Long id) {

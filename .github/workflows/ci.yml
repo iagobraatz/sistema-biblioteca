@@ -17,7 +17,7 @@ jobs:
     name: Build e testes
     runs-on: ubuntu-latest
 
-    # PostgreSQL de verdade para o teste de contexto e as migrations do Flyway (V1 a V4)
+    # PostgreSQL de verdade para o teste de contexto e as migrations do Flyway (V1 a V5)
     services:
       postgres:
         image: postgres:18

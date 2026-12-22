@@ -281,4 +281,33 @@ class ReservaServiceTest {
         assertThat(resumos.get(1).getStatus()).isEqualTo(StatusReserva.EXPIRADA);
         assertThat(resumos.get(1).isAberta()).isFalse();
     }
+
+    // ---------------------------------------------------------------- contagens respeitam o prazo
+
+    @Test
+    void exemplaresSeparadosSoContamReservasDentroDoPrazo() {
+        when(reservaRepository.contarPorLivroNoPrazo(StatusReserva.DISPONIVEL, HOJE))
+                .thenReturn(List.<Object[]>of(new Object[]{1L, 2L}, new Object[]{5L, 1L}));
+
+        var separados = service.exemplaresReservadosPorLivro();
+
+        assertThat(separados).containsEntry(1L, 2L).containsEntry(5L, 1L).hasSize(2);
+    }
+
+    @Test
+    void avisoDeReservaProntaIgnoraAsQueJaVenceram() {
+        when(reservaRepository.countByLeitorIdAndStatusAndDataLimiteRetiradaGreaterThanEqual(
+                10L, StatusReserva.DISPONIVEL, HOJE)).thenReturn(1L);
+
+        assertThat(service.contarProntasDoLeitor(10L)).isEqualTo(1);
+    }
+
+    @Test
+    void sabeSeOLivroTemGenteNaFila() {
+        when(reservaRepository.countByLivroIdAndStatus(1L, StatusReserva.ATIVA)).thenReturn(2L);
+        when(reservaRepository.countByLivroIdAndStatus(2L, StatusReserva.ATIVA)).thenReturn(0L);
+
+        assertThat(service.temReservasNaFila(1L)).isTrue();
+        assertThat(service.temReservasNaFila(2L)).isFalse();
+    }
 }

@@ -238,6 +238,21 @@ class SegurancaWebTest {
     }
 
     @Test
+    void aoDevolverOAdminVoltaParaAMesmaListaComBuscaEPagina() throws Exception {
+        Emprestimo devolvido = new Emprestimo(
+                new Livro("Dom Casmurro", "Machado de Assis", "9780000000001", null, null, 1),
+                new Leitor("Ana Souza", "ana@example.com", null, LocalDate.of(2026, 12, 1)),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15));
+        when(emprestimoService.devolver(5L)).thenReturn(devolvido);
+
+        mockMvc.perform(post("/emprestimos/5/devolver")
+                        .param("filtro", "ativos").param("busca", "dom").param("pagina", "2")
+                        .with(user(admin())).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/emprestimos?filtro=ativos&busca=dom&pagina=2"));
+    }
+
+    @Test
     void administradorNaoUsaAAreaDoLeitor() throws Exception {
         mockMvc.perform(get("/meus-emprestimos").with(user(admin())))
                 .andExpect(status().isForbidden());

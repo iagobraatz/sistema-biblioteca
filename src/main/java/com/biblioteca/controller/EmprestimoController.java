@@ -99,6 +99,8 @@ public class EmprestimoController {
     @PostMapping("/{id}/devolver")
     public String devolver(@PathVariable("id") Long id,
                            @RequestParam(name = "filtro", required = false) String filtro,
+                           @RequestParam(name = "busca", required = false) String busca,
+                           @RequestParam(name = "pagina", required = false) Integer pagina,
                            RedirectAttributes redirect) {
         try {
             Emprestimo emprestimo = emprestimoService.devolver(id);
@@ -110,12 +112,14 @@ public class EmprestimoController {
         } catch (RegraNegocioException ex) {
             redirect.addFlashAttribute("erro", ex.getMessage());
         }
-        return voltarParaLista(filtro);
+        return voltarParaLista(filtro, busca, pagina, redirect);
     }
 
     @PostMapping("/{id}/renovar")
     public String renovar(@PathVariable("id") Long id,
                           @RequestParam(name = "filtro", required = false) String filtro,
+                          @RequestParam(name = "busca", required = false) String busca,
+                          @RequestParam(name = "pagina", required = false) Integer pagina,
                           RedirectAttributes redirect) {
         try {
             Emprestimo emprestimo = emprestimoService.renovar(id);
@@ -124,10 +128,18 @@ public class EmprestimoController {
         } catch (RegraNegocioException ex) {
             redirect.addFlashAttribute("erro", ex.getMessage());
         }
-        return voltarParaLista(filtro);
+        return voltarParaLista(filtro, busca, pagina, redirect);
     }
 
-    private static String voltarParaLista(String filtro) {
-        return "redirect:/emprestimos?filtro=" + FiltroEmprestimo.de(filtro).getParametro();
+    /** Volta para a lista exatamente como estava: mesmo filtro, mesma busca e mesma página. */
+    private static String voltarParaLista(String filtro, String busca, Integer pagina, RedirectAttributes redirect) {
+        redirect.addAttribute("filtro", FiltroEmprestimo.de(filtro).getParametro());
+        if (busca != null && !busca.isBlank()) {
+            redirect.addAttribute("busca", busca.trim());
+        }
+        if (pagina != null && pagina > 0) {
+            redirect.addAttribute("pagina", pagina);
+        }
+        return "redirect:/emprestimos";
     }
 }

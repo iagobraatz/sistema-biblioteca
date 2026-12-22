@@ -8,6 +8,8 @@ import com.biblioteca.model.StatusEmprestimo;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LivroRepository;
 import com.biblioteca.util.Busca;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -18,10 +20,15 @@ public class LivroService {
 
     private final LivroRepository livroRepository;
     private final EmprestimoRepository emprestimoRepository;
+    private final ReservaService reservaService;
+    private final Clock clock;
 
-    public LivroService(LivroRepository livroRepository, EmprestimoRepository emprestimoRepository) {
+    public LivroService(LivroRepository livroRepository, EmprestimoRepository emprestimoRepository,
+                        ReservaService reservaService, Clock clock) {
         this.livroRepository = livroRepository;
         this.emprestimoRepository = emprestimoRepository;
+        this.reservaService = reservaService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -62,16 +69,34 @@ public class LivroService {
             return livroRepository.save(novo);
         }
 
-        Livro livro = buscarPorId(form.getId());
+        // trava o livro (como empréstimos e reservas): a edição não corre junto com outra operação sobre ele
+        Livro livro = livroRepository.buscarParaAtualizar(form.getId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Livro não encontrado (id " + form.getId() + ")."));
         if (livroRepository.existsByIsbnAndIdNot(isbn, livro.getId())) {
             throw new RegraNegocioException("Já existe outro livro cadastrado com este ISBN.");
         }
+
+        // põe a fila em dia antes de conferir quantos exemplares estão separados para reservas
+        LocalDate hoje = LocalDate.now(clock);
+        reservaService.reconciliarFila(livro, hoje);
+        int separados = reservaService.exemplaresReservados(livro.getId());
+        int minimo = livro.getExemplaresEmprestados() + separados;
+        if (form.getExemplaresTotal() < minimo) {
+            throw new RegraNegocioException("O total de exemplares não pode ser menor que " + minimo + ": "
+                    + livro.getExemplaresEmprestados() + " emprestado(s) e " + separados
+                    + " separado(s) para reservas.");
+        }
+
         livro.setTitulo(titulo);
         livro.setAutor(autor);
         livro.setIsbn(isbn);
         livro.setCategoria(categoria);
         livro.setAnoPublicacao(form.getAnoPublicacao());
         livro.alterarTotalExemplares(form.getExemplaresTotal());
+
+        // exemplares novos vão direto para quem está na fila de reservas
+        reservaService.reconciliarFila(livro, hoje);
         return livro; // entidade gerenciada: o commit da transação grava as alterações
     }
 

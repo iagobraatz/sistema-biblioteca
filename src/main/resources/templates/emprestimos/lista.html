@@ -34,7 +34,7 @@
 
     <div class="card">
         <div class="table-responsive" th:if="${!emprestimos.isEmpty()}">
-            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${emprestimos}, ${filtroAtual.parametro}, true)}"></table>
+            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${emprestimos}, ${filtroAtual.parametro}, ${busca}, ${pagina.number}, true)}"></table>
         </div>
         <div class="card-body text-center text-muted py-4" th:if="${emprestimos.isEmpty()}">
             Nenhum empréstimo encontrado.

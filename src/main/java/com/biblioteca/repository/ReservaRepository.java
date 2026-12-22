@@ -2,6 +2,7 @@ package com.biblioteca.repository;
 
 import com.biblioteca.model.Reserva;
 import com.biblioteca.model.StatusReserva;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -55,7 +56,15 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Query("select distinct r.livro.id from Reserva r where r.status in :status")
     List<Long> livrosComReservasEm(@Param("status") Collection<StatusReserva> status);
 
-    /** Pares (id do livro, quantidade) de reservas na situação informada. */
-    @Query("select r.livro.id, count(r) from Reserva r where r.status = :status group by r.livro.id")
-    List<Object[]> contarPorLivro(@Param("status") StatusReserva status);
+    /** Pares (id do livro, quantidade) de reservas na situação informada com prazo ainda válido em {@code hoje}. */
+    @Query("""
+            select r.livro.id, count(r) from Reserva r
+            where r.status = :status and r.dataLimiteRetirada >= :hoje
+            group by r.livro.id
+            """)
+    List<Object[]> contarPorLivroNoPrazo(@Param("status") StatusReserva status, @Param("hoje") LocalDate hoje);
+
+    /** Reservas do leitor na situação informada cujo prazo de retirada ainda não passou. */
+    long countByLeitorIdAndStatusAndDataLimiteRetiradaGreaterThanEqual(
+            Long leitorId, StatusReserva status, LocalDate hoje);
 }

@@ -151,7 +151,8 @@ public class ReservaService {
     @Transactional(readOnly = true)
     public Map<Long, Long> exemplaresReservadosPorLivro() {
         Map<Long, Long> mapa = new HashMap<>();
-        for (Object[] linha : reservaRepository.contarPorLivro(StatusReserva.DISPONIVEL)) {
+        // só conta as que ainda estão no prazo: uma vencida já não separa o exemplar, mesmo antes de a rotina gravar isso
+        for (Object[] linha : reservaRepository.contarPorLivroNoPrazo(StatusReserva.DISPONIVEL, LocalDate.now(clock))) {
             mapa.put(((Number) linha[0]).longValue(), ((Number) linha[1]).longValue());
         }
         return mapa;
@@ -159,7 +160,14 @@ public class ReservaService {
 
     @Transactional(readOnly = true)
     public long contarProntasDoLeitor(Long leitorId) {
-        return reservaRepository.countByLeitorIdAndStatus(leitorId, StatusReserva.DISPONIVEL);
+        return reservaRepository.countByLeitorIdAndStatusAndDataLimiteRetiradaGreaterThanEqual(
+                leitorId, StatusReserva.DISPONIVEL, LocalDate.now(clock));
+    }
+
+    /** Há leitores esperando na fila deste livro? (Nesse caso o empréstimo atual não pode ser renovado.) */
+    @Transactional(readOnly = true)
+    public boolean temReservasNaFila(Long livroId) {
+        return reservaRepository.countByLivroIdAndStatus(livroId, StatusReserva.ATIVA) > 0;
     }
 
     // ------------------------------------------------------------------ usado pelo EmprestimoService

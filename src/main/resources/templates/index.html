@@ -52,7 +52,7 @@
     <div class="card mb-4" th:if="${!atrasados.isEmpty()}">
         <div class="card-header bg-danger text-white"><i class="bi bi-exclamation-triangle"></i> Empréstimos em atraso</div>
         <div class="table-responsive">
-            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${atrasados}, 'atrasados', true)}"></table>
+            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${atrasados}, 'atrasados', '', 0, true)}"></table>
         </div>
     </div>
 
@@ -62,7 +62,7 @@
             <a class="small" th:href="@{/emprestimos}">ver todos</a>
         </div>
         <div class="table-responsive" th:if="${!ultimos.isEmpty()}">
-            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${ultimos}, '', false)}"></table>
+            <table th:replace="~{fragments/tabela-emprestimos :: tabela(${ultimos}, '', '', 0, false)}"></table>
         </div>
         <div class="card-body text-muted" th:if="${ultimos.isEmpty()}">Nenhum empréstimo registrado ainda.</div>
     </div>

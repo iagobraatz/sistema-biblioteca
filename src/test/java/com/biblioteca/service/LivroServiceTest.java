@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +14,9 @@ import com.biblioteca.model.Livro;
 import com.biblioteca.model.StatusEmprestimo;
 import com.biblioteca.repository.EmprestimoRepository;
 import com.biblioteca.repository.LivroRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,12 +32,18 @@ class LivroServiceTest {
     private LivroRepository livroRepository;
     @Mock
     private EmprestimoRepository emprestimoRepository;
+    @Mock
+    private ReservaService reservaService;
+
+    private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
+    private static final LocalDate HOJE = LocalDate.of(2026, 12, 20);
 
     private LivroService service;
 
     @BeforeEach
     void preparar() {
-        service = new LivroService(livroRepository, emprestimoRepository);
+        Clock relogio = Clock.fixed(HOJE.atTime(12, 0).atZone(ZONA).toInstant(), ZONA);
+        service = new LivroService(livroRepository, emprestimoRepository, reservaService, relogio);
     }
 
     private LivroForm form(String isbn, int total) {
@@ -77,7 +87,7 @@ class LivroServiceTest {
     void editarTotalPreservaOsExemplaresEmprestados() {
         Livro existente = new Livro("Dom Casmurro", "Machado de Assis", "9780000000001", null, null, 3);
         existente.emprestarExemplar(); // 1 emprestado
-        when(livroRepository.findById(1L)).thenReturn(Optional.of(existente));
+        when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(existente));
         LivroForm form = form("9780000000001", 5);
         form.setId(1L);
 
@@ -115,5 +125,35 @@ class LivroServiceTest {
         when(livroRepository.buscar("%50!%%")).thenReturn(List.of());
 
         assertThat(service.listar("50%")).isEmpty();
+    }
+
+    @Test
+    void editarOTotalAndaComAFilaDeReservasComOLivroTravado() {
+        Livro existente = new Livro("Dom Casmurro", "Machado de Assis", "9780000000001", null, null, 1);
+        existente.emprestarExemplar(); // o único exemplar está emprestado
+        when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(existente));
+        LivroForm form = form("9780000000001", 3); // o admin cadastra mais 2 exemplares
+        form.setId(1L);
+
+        service.salvar(form);
+
+        // a fila é posta em dia antes de conferir o mínimo e de novo depois, para os exemplares novos irem para quem espera
+        verify(reservaService, times(2)).reconciliarFila(existente, HOJE);
+        assertThat(existente.getExemplaresDisponiveis()).isEqualTo(2);
+    }
+
+    @Test
+    void naoReduzOTotalAbaixoDeEmprestadosMaisSeparadosParaReservas() {
+        Livro existente = new Livro("Dom Casmurro", "Machado de Assis", "9780000000001", null, null, 3);
+        existente.emprestarExemplar(); // 1 emprestado
+        when(livroRepository.buscarParaAtualizar(1L)).thenReturn(Optional.of(existente));
+        when(reservaService.exemplaresReservados(any())).thenReturn(1); // 1 separado para reserva
+        LivroForm form = form("9780000000001", 1); // mínimo seria 2
+        form.setId(1L);
+
+        assertThatThrownBy(() -> service.salvar(form))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("não pode ser menor que 2");
+        assertThat(existente.getExemplaresTotal()).isEqualTo(3);
     }
 }
