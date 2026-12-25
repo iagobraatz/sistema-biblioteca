@@ -6,6 +6,44 @@ Aplicação web para gerenciar o acervo de uma biblioteca: cadastro de **livros*
 
 Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Security**, **Spring Data JPA**, **Thymeleaf** e **PostgreSQL** (migrations com **Flyway**).
 
+## Telas
+
+### Administrador (bibliotecário)
+
+**Painel:** totais do acervo, empréstimos ativos e em atraso (com a multa já calculada) e os últimos movimentos.
+
+![Painel do administrador](docs/painel-admin.png)
+
+**Empréstimos:** filtros por situação (todos, ativos, atrasados, devolvidos), busca por livro ou leitor, paginação e ações de renovar e devolver.
+
+![Lista de empréstimos](docs/emprestimos-admin.png)
+
+**Leitores:** busca, liberação de acesso e botão para ativar/desativar a conta de cada leitor.
+
+![Lista de leitores](docs/leitores-admin.png)
+
+**Livros:** cadastro, edição e controle de exemplares disponíveis.
+
+![Lista de livros](docs/livros-admin.png)
+
+### Leitor
+
+**Catálogo:** o botão **Reservar** aparece nos livros sem exemplar livre (aqui, *A Hora da Estrela* está com 0 de 1 disponível).
+
+![Catálogo do leitor](docs/catalogo-leitor.png)
+
+**Meus empréstimos:** prazos, dias restantes, atraso, multa estimada e renovação.
+
+![Meus empréstimos](docs/meus-emprestimos.png)
+
+### Acesso
+
+| Login | Cadastro de leitor |
+|---|---|
+| ![Tela de login](docs/login.png) | ![Cadastro de leitor](docs/cadastro.png) |
+
+> Os dados que aparecem nas telas são de exemplo (criados pela migration `V2`).
+
 ## Papéis e permissões
 
 | Recurso | Administrador (bibliotecário) | Leitor |
@@ -13,7 +51,8 @@ Projeto de portfólio feito com **Java 21**, **Spring Boot 4**, **Spring Securit
 | Catálogo de livros (consulta e busca) | ✅ | ✅ |
 | Cadastrar, editar e excluir livros | ✅ | ❌ |
 | Gerenciar leitores, liberar acessos e ativar/desativar contas | ✅ | ❌ |
-| Registrar empréstimos e devoluções | ✅ | ❌ |
+| Registrar empréstimos, renovações e devoluções | ✅ | ❌ |
+| Buscar e filtrar todos os empréstimos | ✅ | ❌ |
 | Painel geral (atrasos, totais) | ✅ | ❌ |
 | Ver os **próprios** empréstimos, prazos, atraso e multa estimada | ❌ | ✅ |
 | Renovar os próprios empréstimos | ❌ | ✅ |
